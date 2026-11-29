@@ -8,6 +8,7 @@ testes de independência permitem).
 import warnings
 from collections import Counter
 from collections.abc import Callable, Iterable
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 
 import networkx as nx
@@ -187,23 +188,41 @@ def cobertor_de_markov(grafo: Grafo, no: str) -> set[str]:
     return (grafo.vizinhos(no) | coparentes) - {no}
 
 
+def _aprender_reamostra(
+    aprender: Callable[[pd.DataFrame], Grafo], dados: pd.DataFrame, indices: np.ndarray
+) -> Grafo:
+    return aprender(dados.iloc[indices].reset_index(drop=True))
+
+
 def estabilidade_bootstrap(
     dados: pd.DataFrame,
     aprender: Callable[[pd.DataFrame], Grafo],
     n_amostras: int = 100,
     semente: int = 0,
+    processos: int | None = None,
 ) -> pd.DataFrame:
     """Frequência de cada aresta do esqueleto (e de cada orientação) em reamostragens.
 
-    Colunas: ``u``, ``v`` (ordem alfabética), ``frequencia`` (esqueleto),
-    ``u->v``, ``v->u`` e ``u-v`` (fração das reamostragens com cada orientação).
+    As reamostragens são sorteadas a partir de ``semente`` e aprendidas em paralelo
+    por até ``processos`` processos (padrão: um por CPU); ``aprender`` precisa ser
+    uma função de módulo. Colunas: ``u``, ``v`` (ordem alfabética), ``frequencia``
+    (esqueleto), ``u->v``, ``v->u`` e ``u-v`` (fração das reamostragens com cada
+    orientação).
     """
     rng = np.random.default_rng(semente)
+    reamostras = [rng.integers(0, len(dados), size=len(dados)) for _ in range(n_amostras)]
+    with ProcessPoolExecutor(max_workers=processos) as executor:
+        grafos = list(
+            executor.map(
+                _aprender_reamostra,
+                [aprender] * n_amostras,
+                [dados] * n_amostras,
+                reamostras,
+            )
+        )
     esqueleto: Counter[frozenset[str]] = Counter()
     orientacao: Counter[tuple[str, str] | frozenset[str]] = Counter()
-    for _ in range(n_amostras):
-        indices = rng.integers(0, len(dados), size=len(dados))
-        grafo = aprender(dados.iloc[indices].reset_index(drop=True))
+    for grafo in grafos:
         esqueleto.update(grafo.esqueleto)
         orientacao.update(grafo.dirigidas)
         orientacao.update(grafo.nao_dirigidas)

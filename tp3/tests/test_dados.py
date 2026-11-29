@@ -5,55 +5,67 @@ from tp3 import dados
 
 
 @pytest.fixture(scope="module")
-def wdbc() -> pd.DataFrame:
-    return dados.carregar_wdbc()
+def por() -> pd.DataFrame:
+    return dados.carregar("por")
 
 
-def test_wdbc_tem_formato_do_kaggle(wdbc):
-    assert wdbc.shape == (569, 31)
-    assert wdbc["diagnosis"].value_counts().to_dict() == {"B": 357, "M": 212}
-    assert {"radius_mean", "concave points_se", "fractal dimension_worst"} <= set(wdbc.columns)
+def test_carrega_as_duas_disciplinas(por):
+    assert por.shape == (649, 33)
+    assert dados.carregar("mat").shape == (395, 33)
+    assert dados.valores_faltantes(por).sum() == 0
 
 
-def test_wdbc_sem_valores_faltantes(wdbc):
-    assert dados.valores_faltantes(wdbc).sum() == 0
+def test_le_csv_separado_por_virgula(por, tmp_path):
+    caminho = tmp_path / "student-por.csv"
+    por.to_csv(caminho, index=False)
+    pd.testing.assert_frame_equal(dados.carregar(caminho=caminho), por)
 
 
-def test_csv_do_kaggle_descarta_id_e_coluna_vazia(wdbc, tmp_path):
-    kaggle = wdbc.copy()
-    kaggle.insert(0, "id", range(len(kaggle)))
-    kaggle["Unnamed: 32"] = float("nan")
-    caminho = tmp_path / "data.csv"
-    kaggle.to_csv(caminho, index=False)
-
-    lido = dados.carregar_wdbc(caminho)
-
-    assert list(lido.columns) == list(wdbc.columns)
-    pd.testing.assert_frame_equal(lido, wdbc, check_dtype=False)
+def test_metadados_cobrem_todas_as_variaveis(por):
+    agrupadas = [v for grupo in dados.GRUPOS.values() for v in grupo]
+    assert sorted(agrupadas) == sorted(por.columns)
+    assert set(dados.DESCRICOES) == set(por.columns)
+    assert set(dados.NUMERICAS) | set(dados.ORDINAIS) <= set(por.columns)
 
 
-def test_selecao_remove_perimetro_e_area(wdbc):
-    selecionado = dados.selecionar_variaveis(wdbc)
-    assert "perimetro" not in selecionado and "area" not in selecionado
-    assert len(selecionado.columns) == 9
-    assert set(selecionado[dados.ALVO]) == set(dados.CLASSES)
+def test_tipo(por):
+    assert dados.tipo("G3", por) == "numérica"
+    assert dados.tipo("Walc", por) == "ordinal"
+    assert dados.tipo("sex", por) == "binária"
+    assert dados.tipo("Mjob", por) == "nominal"
 
 
-def test_discretizacao_em_tercis_balanceados():
-    df = pd.DataFrame({"x": range(90), dados.ALVO: ["benigno", "maligno"] * 45})
-    discreto, limites = dados.discretizar_quantis(df)
-
-    assert discreto["x"].value_counts().to_dict() == {"baixo": 30, "medio": 30, "alto": 30}
-    assert discreto["x"].iloc[0] == "baixo" and discreto["x"].iloc[-1] == "alto"
-    assert limites["x"][0] == 0 and limites["x"][-1] == 89 and len(limites["x"]) == 4
-    assert dados.ALVO not in limites
-    assert list(discreto[dados.ALVO]) == list(df[dados.ALVO])
+def test_cortes_sem_empates_coincidem_com_tercis():
+    assert dados.cortes_quantis(pd.Series(range(90))) == [29.0, 59.0]
 
 
-def test_preprocessar_gera_variaveis_discretas():
-    resultado = dados.preprocessar()
-    assert resultado.discreto.shape == (569, 9)
-    for coluna in resultado.limites:
-        assert set(resultado.discreto[coluna].cat.categories) == set(dados.FAIXAS)
-        contagens = resultado.discreto[coluna].value_counts()
-        assert contagens.max() - contagens.min() <= 5  # empates nos limites
+def test_cortes_nao_separam_valores_iguais():
+    valores = pd.Series([0] * 50 + [1] * 10 + [2] * 20 + [3] * 20 + [4] * 30, name="x")
+    cortes = dados.cortes_quantis(valores)
+    assert cortes == [0.0, 2.0]  # faixas com 50, 30 e 50 valores
+
+
+def test_cortes_exigem_valores_distintos_suficientes():
+    with pytest.raises(ValueError):
+        dados.cortes_quantis(pd.Series([1, 1, 2, 2], name="x"))
+
+
+def test_discretizacao_usa_os_cortes():
+    df = pd.DataFrame({"x": [0, 0, 1, 2, 3, 4, 5, 5, 6], "y": list("abcabcabc")})
+    discreto, cortes = dados.discretizar_quantis(df, colunas=("x",))
+    assert cortes == {"x": [1.0, 4.0]}
+    assert list(discreto["x"]) == ["baixo"] * 3 + ["medio"] * 3 + ["alto"] * 3
+    assert list(discreto["y"]) == list(df["y"])
+
+
+def test_preprocessar_codifica_tudo_como_categoria():
+    resultado = dados.preprocessar("por")
+    discreto = resultado.discreto
+    assert discreto.shape == (649, 33)
+    assert all(isinstance(t, pd.CategoricalDtype) for t in discreto.dtypes)
+    for coluna in dados.NUMERICAS:
+        assert list(discreto[coluna].cat.categories) == list(dados.FAIXAS)
+        contagens = discreto[coluna].value_counts()
+        assert contagens.min() > len(discreto) / 6
+    assert list(discreto["Walc"].cat.categories) == [1, 2, 3, 4, 5]
+    assert discreto["Walc"].cat.ordered
