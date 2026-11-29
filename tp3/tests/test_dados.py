@@ -58,12 +58,23 @@ def test_discretizacao_usa_os_cortes():
     assert list(discreto["y"]) == list(df["y"])
 
 
+def test_preprocessar_remove_notas_parciais():
+    resultado = dados.preprocessar("por")
+    assert resultado.original.shape == (649, 33)
+    assert resultado.discreto.shape == (649, 31)
+    assert not {"G1", "G2"} & set(resultado.discreto.columns)
+    assert set(resultado.cortes) == {"age", "absences", "G3"}
+
+
+def test_preprocessar_sem_remocao():
+    assert dados.preprocessar("por", remover=()).discreto.shape == (649, 33)
+
+
 def test_preprocessar_codifica_tudo_como_categoria():
     resultado = dados.preprocessar("por")
     discreto = resultado.discreto
-    assert discreto.shape == (649, 33)
     assert all(isinstance(t, pd.CategoricalDtype) for t in discreto.dtypes)
-    for coluna in dados.NUMERICAS:
+    for coluna in resultado.cortes:
         assert list(discreto[coluna].cat.categories) == list(dados.FAIXAS)
         contagens = discreto[coluna].value_counts()
         assert contagens.min() > len(discreto) / 6

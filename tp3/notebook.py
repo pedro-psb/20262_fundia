@@ -8,12 +8,11 @@ app = marimo.App(width="medium", app_title="TP3 - Redes Bayesianas")
 def _():
     import marimo as mo
     import matplotlib.pyplot as plt
-    import numpy as np
     import pandas as pd
 
     from tp3 import dados, estrutura, grafico, relatorio
 
-    return dados, estrutura, grafico, mo, np, pd, plt, relatorio
+    return dados, estrutura, grafico, mo, pd, plt, relatorio
 
 
 @app.cell(hide_code=True)
@@ -21,15 +20,11 @@ def _(mo):
     mo.md(r"""
     # Redes bayesianas no consumo de álcool e desempenho de estudantes
 
-    Conjunto *Student Performance* (Cortez e Silva, 2008), publicado no **UCI**
-    *Machine Learning Repository* (mantido pela Universidade da Califórnia em
-    Irvine) e redistribuído no Kaggle como
-    [*Student Alcohol Consumption*](https://www.kaggle.com/datasets/uciml/student-alcohol-consumption).
-    São alunos do ensino secundário de duas escolas portuguesas, descritos por
-    atributos demográficos, familiares, escolares, sociais (inclusive consumo de
-    álcool) e pelas notas dos três períodos. Há um arquivo por disciplina
-    (português e matemática); usamos o de português, que tem mais alunos. Os CSVs
-    ficam em `data/`.
+    Este notebook reproduz toda a análise do trabalho:
+
+    1. **Domínio e dados**: origem do conjunto, tipos e grupos de variáveis;
+    2. **Pré-processamento**: valores faltantes, discretização e codificação;
+    3. **Aprendizado de estrutura**: Hill-Climbing e PC, comparação e estabilidade.
 
     Tabelas e figuras usadas no relatório são gravadas em `docs/results/`.
     """)
@@ -40,7 +35,7 @@ def _(mo):
     RESULTADOS = mo.notebook_dir() / "docs" / "results"
     SEMENTE = 0
     DISCIPLINA = "por"
-    VARIAVEIS_DE_INTERESSE = ("Dalc", "Walc", "G3")
+    VARIAVEIS_DE_INTERESSE = ("goout", "freetime", "Dalc", "Walc", "G3")
     return DISCIPLINA, RESULTADOS, SEMENTE, VARIAVEIS_DE_INTERESSE
 
 
@@ -63,9 +58,19 @@ def _(mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    ## Dados e pré-processamento
+    ## 1. Domínio e dados
 
-    ### Conjunto original
+    O conjunto *Student Performance* (Cortez e Silva, 2008) reúne informações
+    de alunos do ensino secundário de duas escolas portuguesas, Gabriel Pereira
+    e Mousinho da Silveira, coletadas em 2005–2006 por questionários e registros
+    escolares. Ele está no UCI *Machine Learning Repository* e foi redistribuído
+    no Kaggle como
+    [*Student Alcohol Consumption*](https://www.kaggle.com/datasets/uciml/student-alcohol-consumption).
+    Cada linha é um aluno, descrito por sua situação familiar, sua vida escolar,
+    seus hábitos (inclusive o consumo de álcool em dias úteis e no fim de semana)
+    e suas notas nos três períodos do ano. Há um arquivo por disciplina; usamos
+    o de **português**, que tem mais alunos (649, contra 395 em matemática), o
+    que torna o aprendizado da rede mais confiável.
     """)
 
 
@@ -77,19 +82,33 @@ def _(DISCIPLINA, dados):
     return original, preprocessamento
 
 
-@app.cell
-def _(dados, mo, original, pd):
-    _faltantes = int(dados.valores_faltantes(original).sum())
-    _tipos = pd.Series([dados.tipo(_v, original) for _v in original.columns]).value_counts()
-    mo.md(f"""
-    - {original.shape[0]} alunos e {original.shape[1]} variáveis
-      ({", ".join(f"{_n} {_t}s" for _t, _n in _tipos.items())});
-    - valores faltantes: {_faltantes}.
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### Variáveis
+
+    As 33 variáveis são de quatro tipos: **binárias** (sim/não ou duas
+    categorias, como `sex` e `higher`), **nominais** (categorias sem ordem, como
+    a profissão da mãe, `Mjob`), **ordinais** (escalas curtas com ordem, como o
+    consumo de álcool no fim de semana, `Walc`, de 1 a 5) e **numéricas** (idade,
+    número de faltas e as três notas, de 0 a 20). O tipo define o tratamento no
+    pré-processamento: só as numéricas precisam ser discretizadas.
+
+    Para facilitar a leitura, agrupamos as variáveis em cinco temas:
+    demográfico, familiar, escolar, social e saúde, e notas. O agrupamento é uma
+    proposta nossa, inspirada na descrição dos autores, e não faz parte do
+    conjunto. Ele organiza a tabela abaixo e colore os nós das redes, mas não é
+    usado pelos algoritmos de aprendizado.
     """)
 
 
 @app.cell
-def _(dados, original, pd, preprocessamento):
+def _(dados, original, pd):
+    def _valores(v):
+        if dados.tipo(v, original) in ("numérica", "ordinal"):
+            return f"{original[v].min()}–{original[v].max()}"
+        return ", ".join(sorted(map(str, original[v].unique())))
+
     _grupo = {_v: _g for _g, _vs in dados.GRUPOS.items() for _v in _vs}
     tabela_variaveis = pd.DataFrame(
         [
@@ -98,45 +117,101 @@ def _(dados, original, pd, preprocessamento):
                 "grupo": _grupo[_v],
                 "tipo": dados.tipo(_v, original),
                 "descricao": dados.DESCRICOES[_v],
-                "estados": len(preprocessamento.discreto[_v].cat.categories),
+                "valores": _valores(_v),
             }
-            for _g in dados.GRUPOS.values()
-            for _v in _g
+            for _vs in dados.GRUPOS.values()
+            for _v in _vs
         ]
     )
     tabela_variaveis
     return (tabela_variaveis,)
 
 
-@app.cell
-def _(dados, np, original, plt):
-    _colunas = [
-        _v for _g in dados.GRUPOS.values() for _v in _g if _v in dados.NUMERICAS + dados.ORDINAIS
-    ]
-    _corr = original[_colunas].corr(method="spearman")
-    figura_correlacao, _ax = plt.subplots(figsize=(8, 7))
-    _im = _ax.imshow(_corr, cmap="RdBu_r", vmin=-1, vmax=1)
-    _ax.set_xticks(range(len(_corr)), _corr.columns, rotation=60, ha="right")
-    _ax.set_yticks(range(len(_corr)), _corr.columns)
-    for (_i, _j), _r in np.ndenumerate(_corr.to_numpy()):
-        _ax.text(_j, _i, f"{_r:.2f}", ha="center", va="center", fontsize=6)
-    figura_correlacao.colorbar(_im, ax=_ax, shrink=0.8, label="correlação de Spearman")
-    figura_correlacao.tight_layout()
-    figura_correlacao
-    return (figura_correlacao,)
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### Pergunta de interesse
+
+    > **Sair com amigos e ter tempo livre se relacionam com a nota final
+    > diretamente, ou apenas por meio do consumo de álcool?**
+
+    É plausível que alunos que saem mais (`goout`) e têm mais tempo livre
+    (`freetime`) bebam mais (`Dalc`, `Walc`), e que o álcool prejudique o
+    desempenho (`G3`). Mas a vida social também pode afetar a nota por outros
+    caminhos, como menos tempo de estudo. A rede bayesiana permite separar
+    essas hipóteses. Em termos de consultas:
+
+    1. como $P(G3 \mid goout)$ muda entre quem sai pouco e quem sai muito?
+    2. essa diferença desaparece quando o consumo de álcool também é
+       conhecido, isto é, $P(G3 \mid goout, Dalc, Walc) \approx P(G3 \mid Dalc, Walc)$?
+
+    Se desaparecer, o álcool *media* a relação: na rede, `G3` fica separado de
+    `goout` e `freetime` quando `Dalc` e `Walc` são observados. Se não
+    desaparecer, há outros caminhos entre vida social e desempenho, que a
+    estrutura aprendida deve revelar. As consultas são respondidas depois de
+    estimar os parâmetros da rede.
+    """)
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    ## 2. Pré-processamento
+
+    O pré-processamento (`tp3.dados.preprocessar`) tem quatro etapas: seleção
+    de variáveis, verificação de valores faltantes, discretização das variáveis
+    numéricas e codificação de todas as variáveis como categorias.
+
+    ### Seleção de variáveis
+
+    Removemos as notas do 1º e do 2º períodos (`G1` e `G2`). Elas são quase
+    cópias da nota final (correlação abaixo): com elas na rede, `G3` seria
+    explicada quase só pelas notas anteriores, e o efeito do consumo de álcool,
+    da família e dos hábitos de estudo ficaria escondido. Sem elas, a rede passa
+    a responder como o perfil do aluno se relaciona com o desempenho final.
+    Cortez e Silva (2008) avaliam essa mesma configuração.
+    """)
+
+
+@app.cell(hide_code=True)
+def _(dados, mo, original, preprocessamento):
+    _rho = original[["G1", "G2", "G3"]].corr(method="spearman")["G3"]
+
+    def _fmt(r):
+        return f"{r:.2f}".replace(".", ",")
+
+    mo.md(f"""
+    Correlação de Spearman com `G3`: `G1` {_fmt(_rho["G1"])}, `G2` {_fmt(_rho["G2"])}.
+    Removidas: {", ".join(f"`{_v}`" for _v in dados.REMOVIDAS)}; restam
+    {preprocessamento.selecionado.shape[1]} variáveis.
+    """)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### Valores faltantes
+
+    O conjunto não tem valores faltantes, então não é preciso imputar valores
+    nem descartar alunos. A função de pré-processamento interrompe a execução se
+    encontrar algum, para que uma versão diferente dos dados não passe
+    despercebida.
+
     ### Discretização
 
-    As variáveis numéricas (idade, faltas e notas) são divididas em três faixas
-    por quantis (tercis): `baixo`, `medio` e `alto`. Como os valores são inteiros
-    e há muitos empates (38% dos alunos não têm faltas), os cortes ficam entre
-    valores distintos, escolhidos para deixar as faixas com frequências o mais
-    próximas possível. As escalas ordinais curtas (1 a 5, 0 a 4) e as categóricas
-    mantêm os níveis originais.
+    As variáveis numéricas restantes (`age`, `absences` e `G3`) são divididas
+    em três faixas por quantis: `baixo`, `medio` e `alto`, cada uma com cerca de
+    um terço dos alunos. Faixas de mesma frequência evitam estados com poucos
+    alunos, que gerariam probabilidades mal estimadas, e não dependem de
+    limiares escolhidos à mão.
+
+    Os valores são inteiros e há muitos empates: mais de um terço dos alunos
+    têm zero faltas, e o primeiro tercil de `absences` cairia no meio desse
+    bloco. Para não separar alunos com o mesmo valor em faixas diferentes, os
+    cortes ficam sempre entre valores distintos; entre as divisões possíveis,
+    escolhemos a de frequências mais próximas de $n/3$. A tabela mostra os
+    intervalos e o número de alunos em cada faixa, e os gráficos mostram as
+    distribuições com os cortes tracejados.
     """)
 
 
@@ -155,7 +230,7 @@ def _(dados, original, pd, preprocessamento):
                 "variavel": _v,
                 **{_f: _intervalo(original.loc[discreto[_v] == _f, _v]) for _f in dados.FAIXAS},
             }
-            for _v in dados.NUMERICAS
+            for _v in preprocessamento.cortes
         ]
     )
     tabela_discretizacao
@@ -163,9 +238,10 @@ def _(dados, original, pd, preprocessamento):
 
 
 @app.cell
-def _(dados, original, plt, preprocessamento):
-    figura_discretizacao, _eixos = plt.subplots(1, len(dados.NUMERICAS), figsize=(14, 2.8))
-    for _ax, _v in zip(_eixos, dados.NUMERICAS, strict=True):
+def _(original, plt, preprocessamento):
+    _variaveis = list(preprocessamento.cortes)
+    figura_discretizacao, _eixos = plt.subplots(1, len(_variaveis), figsize=(10, 2.8))
+    for _ax, _v in zip(_eixos, _variaveis, strict=True):
         _contagens = original[_v].value_counts().sort_index()
         _ax.bar(_contagens.index, _contagens.to_numpy(), width=0.85, color="#4a6fa5")
         for _corte in preprocessamento.cortes[_v]:
@@ -180,13 +256,55 @@ def _(dados, original, plt, preprocessamento):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    ## Aprendizado de estrutura
+    ### Codificação
 
-    - **Hill-Climbing** com score BIC (busca local sobre DAGs, com lista tabu,
-      a partir do grafo vazio);
-    - **PC** com teste qui-quadrado de independência condicional
-      ($\alpha = 0{,}01$), que devolve um PDAG: arestas tracejadas são as que
-      os testes não permitem orientar.
+    Todas as variáveis são convertidas em categorias, o formato que o pgmpy usa
+    para variáveis discretas. Binárias e nominais ficam sem ordem; ordinais e
+    faixas ficam ordenadas (1 < 2 < … e baixo < medio < alto), o que deixa
+    tabelas e gráficos mais legíveis, embora os algoritmos tratem os estados
+    apenas como rótulos.
+
+    Ordinais e nominais mantêm os níveis originais, e alguns deles são raros
+    (lista abaixo). Esses estados terão probabilidades estimadas com poucos
+    dados; se as tabelas da rede ficarem instáveis, uma alternativa é agrupá-los
+    com o nível vizinho (por exemplo, `Dalc` 4 e 5).
+    """)
+
+
+@app.cell(hide_code=True)
+def _(discreto, mo):
+    _limite = 0.05 * len(discreto)
+    _raros = [
+        f"`{_v}` = {_nivel} ({_n})"
+        for _v in discreto.columns
+        for _nivel, _n in discreto[_v].value_counts().items()
+        if _n < _limite
+    ]
+    mo.md(f"Níveis com menos de 5% dos alunos: {', '.join(_raros)}.")
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## 3. Aprendizado de estrutura
+
+    A estrutura da rede (quais variáveis dependem diretamente de quais) é
+    aprendida dos dados por dois algoritmos de famílias diferentes:
+
+    - **Hill-Climbing com BIC** (baseado em score): parte do grafo vazio e, a
+      cada passo, adiciona, remove ou inverte a aresta que mais aumenta o BIC,
+      até nenhuma mudança melhorar. O BIC premia o ajuste aos dados e penaliza o
+      número de parâmetros, o que evita redes densas demais. Uma lista tabu
+      impede desfazer mudanças recentes.
+    - **PC** (baseado em restrições): parte do grafo completo e remove a aresta
+      entre duas variáveis quando um teste qui-quadrado indica que elas são
+      independentes dado algum conjunto de outras variáveis ($\alpha = 0{,}01$).
+      Depois, orienta as arestas que os dados permitem; as demais ficam sem
+      orientação (tracejadas), porque mais de uma direção explica os dados
+      igualmente bem.
+
+    Os nós são coloridos pelo grupo da variável e ocupam as mesmas posições em
+    todas as figuras, para facilitar a comparação.
     """)
 
 
@@ -210,6 +328,17 @@ def _(figura_hc, figura_pc, mo):
     mo.ui.tabs({"Hill-Climbing": figura_hc, "PC": figura_pc})
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    A tabela abaixo resume cada rede: número de arestas orientadas e não
+    orientadas e o BIC nos dados (quanto maior, melhor). Para calcular o BIC da
+    rede do PC, as arestas sem orientação recebem uma direção qualquer que não
+    crie ciclos; como essa escolha pode mudar o score, o valor do PC é
+    aproximado.
+    """)
+
+
 @app.cell
 def _(discreto, estrutura, pd, rede_hc, rede_pc):
     tabela_scores = pd.DataFrame(
@@ -231,6 +360,13 @@ def _(discreto, estrutura, pd, rede_hc, rede_pc):
 def _(mo):
     mo.md(r"""
     ### Comparação entre as estruturas
+
+    Cada aresta de uma rede é classificada em relação à outra: presente nas
+    duas com a mesma direção, com direção oposta, sem orientação em uma delas,
+    ou exclusiva de uma rede. A *structural Hamming distance* (SHD) soma as
+    arestas exclusivas e as de orientação diferente: é o número de edições para
+    transformar uma rede na outra. Na figura, as cores indicam essa
+    classificação.
     """)
 
 
@@ -249,6 +385,17 @@ def _(comparacao_hc_pc, pd):
     tabela_comparacao = pd.DataFrame([{"par": "HC x PC", **comparacao_hc_pc.resumo()}])
     tabela_comparacao
     return (tabela_comparacao,)
+
+
+@app.cell(hide_code=True)
+def _(VARIAVEIS_DE_INTERESSE, mo):
+    mo.md(f"""
+    O **cobertor de Markov** de uma variável é formado por seus pais, seus
+    filhos e os outros pais de seus filhos. Conhecidas essas variáveis, as demais
+    não trazem informação adicional sobre ela; é, portanto, o conjunto que a rede
+    usa para prevê-la. A tabela mostra o cobertor das variáveis de interesse
+    ({", ".join(f"`{_v}`" for _v in VARIAVEIS_DE_INTERESSE)}) em cada rede.
+    """)
 
 
 @app.cell
@@ -274,9 +421,12 @@ def _(mo):
     mo.md(r"""
     ### Estabilidade das arestas
 
-    Frequência de cada aresta em 100 reamostragens *bootstrap* dos dados.
-    Arestas frequentes no esqueleto mas com orientação dividida indicam
-    estruturas equivalentes em verossimilhança.
+    Para saber quanto cada aresta depende da amostra, repetimos o aprendizado
+    em 100 reamostragens *bootstrap* (sorteios de 649 alunos com reposição) e
+    contamos em quantas a aresta aparece e com qual orientação. Arestas
+    frequentes são sustentadas pelos dados; arestas raras podem ser ruído.
+    Arestas frequentes, mas com orientação dividida, indicam que a direção não
+    é identificável: estruturas diferentes explicam os dados igualmente bem.
     """)
 
 
@@ -305,6 +455,9 @@ def _(estabilidade_hc, estabilidade_pc, mo):
 def _(mo):
     mo.md(r"""
     ## Exportação para o relatório
+
+    As tabelas (linhas LaTeX, `tab-*.tex`) e figuras (`*.png`) incluídas no
+    relatório são gravadas em `docs/results/`. Os arquivos gerados:
     """)
 
 
@@ -314,7 +467,6 @@ def _(
     estabilidade_hc,
     estabilidade_pc,
     figura_comparacao_hc_pc,
-    figura_correlacao,
     figura_discretizacao,
     figura_hc,
     figura_pc,
@@ -356,7 +508,6 @@ def _(
         relatorio.salvar_tabela(
             _estabilidade(estabilidade_pc), RESULTADOS / "tab-estabilidade-pc.tex", _orientacoes
         ),
-        relatorio.salvar_figura(figura_correlacao, RESULTADOS / "correlacao.png"),
         relatorio.salvar_figura(figura_discretizacao, RESULTADOS / "discretizacao.png"),
         relatorio.salvar_figura(figura_hc, RESULTADOS / "rede-hc.png"),
         relatorio.salvar_figura(figura_pc, RESULTADOS / "rede-pc.png"),

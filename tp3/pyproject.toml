@@ -48,3 +48,7 @@ ignore_missing_imports = true
 [tool.marimo.runtime]
 # reexecuta as células afetadas quando um módulo de src/tp3 muda
 auto_reload = "autorun"
+
+[tool.marimo.save]
+# o navegador não sobrescreve edições externas em notebook.py; salve com Ctrl+S
+autosave = "off"

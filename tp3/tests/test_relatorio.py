@@ -4,7 +4,7 @@ from tp3.relatorio import escapar, linhas_latex
 
 
 def test_escapar():
-    assert escapar("pontos_concavos & 10%") == r"pontos\_concavos \& 10\%"
+    assert escapar("G3_alto & 10%") == r"G3\_alto \& 10\%"
 
 
 def test_linhas_latex():
