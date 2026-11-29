@@ -8,14 +8,13 @@ from tp3.estrutura import Aresta, Grafo
 _VARIAVEIS = (
     "Medu",
     "higher",
+    "freetime",
     "goout",
     "Dalc",
     "Walc",
     "studytime",
     "failures",
     "absences",
-    "G1",
-    "G2",
     "G3",
 )
 
@@ -28,11 +27,12 @@ _ARESTAS: tuple[Aresta, ...] = (
     ("Walc", "studytime"),
     ("Dalc", "absences"),
     ("Walc", "absences"),
-    ("studytime", "G1"),
-    ("failures", "G1"),
     ("absences", "G3"),
-    ("G1", "G2"),
-    ("G2", "G3"),
+    ("studytime", "G3"),
+    ("failures", "G3"),
+    ("freetime", "goout"),
+    ("freetime", "studytime"),
+    ("goout", "studytime"),
 )
 
 

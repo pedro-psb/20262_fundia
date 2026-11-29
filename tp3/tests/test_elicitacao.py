@@ -10,21 +10,20 @@ def test_rede_elicitada_corresponde_a_estrutura_aprovada():
     rede = elicitacao.rede_elicitada()
 
     assert isinstance(rede, Grafo)
-    assert len(rede.nos) == 11
+    assert len(rede.nos) == 10
     assert rede.nos == {
         "Medu",
         "higher",
+        "freetime",
         "goout",
         "Dalc",
         "Walc",
         "studytime",
         "failures",
         "absences",
-        "G1",
-        "G2",
         "G3",
     }
-    assert len(rede.dirigidas) == 13
+    assert len(rede.dirigidas) == 14
     assert rede.dirigidas == {
         ("Medu", "higher"),
         ("higher", "studytime"),
@@ -34,11 +33,12 @@ def test_rede_elicitada_corresponde_a_estrutura_aprovada():
         ("Walc", "studytime"),
         ("Dalc", "absences"),
         ("Walc", "absences"),
-        ("studytime", "G1"),
-        ("failures", "G1"),
         ("absences", "G3"),
-        ("G1", "G2"),
-        ("G2", "G3"),
+        ("studytime", "G3"),
+        ("failures", "G3"),
+        ("freetime", "goout"),
+        ("freetime", "studytime"),
+        ("goout", "studytime"),
     }
     assert not rede.nao_dirigidas
 
@@ -58,8 +58,9 @@ def test_variaveis_elicitadas_constam_na_base_e_nos_metadados():
     base = dados.preprocessar("por")
     variaveis = elicitacao.rede_elicitada().nos
 
+    assert base.discreto.shape[1] == 31
     assert variaveis <= set(base.original.columns)
-    assert variaveis <= set(base.variaveis)
+    assert variaveis <= set(base.discreto.columns)
     assert variaveis <= dados.DESCRICOES.keys()
     assert variaveis <= {v for grupo in dados.GRUPOS.values() for v in grupo}
 
@@ -76,7 +77,7 @@ def test_rede_elicitada_rejeita_variavel_ausente_dos_metadados(monkeypatch):
     [
         (("Medu", "higher"), "arestas duplicadas"),
         (("higher", "higher"), "laços"),
-        (("G3", "G1"), "ciclos dirigidos"),
+        (("G3", "studytime"), "ciclos dirigidos"),
         (("age", "G3"), "variáveis fora da elicitação"),
     ],
 )
