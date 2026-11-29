@@ -1,0 +1,107 @@
+% Enunciado: Tarefa 3
+% Tamanho sugerido: ~1 coluna e meia
+
+\section{Aprendizado de Estrutura}
+\label{sec:estrutura}
+
+\subsection{Algoritmos}
+\label{subsec:algoritmos}
+
+% Hill-Climbing com BIC (\cite{koller2009}, \cite{schwarz1978}):
+% - score decomponível: BIC(G) = log-verossimilhança - (log N / 2) * |parâmetros|
+%   (\label{eq:bic}); o termo de penalidade controla a densidade da rede;
+% - busca local sobre DAGs a partir do grafo vazio, operadores adicionar,
+%   remover e inverter aresta, lista tabu; para no ótimo local;
+% - equivalência de Markov: o BIC não distingue DAGs equivalentes, então
+%   parte das orientações é arbitrária.
+
+% PC (\cite{spirtes2000}), variante estável (\cite{colombo2014}):
+% - baseado em restrições: parte do grafo completo e remove arestas
+%   quando um teste de independência condicional (qui-quadrado,
+%   alpha = 0,01, até 5 variáveis condicionantes) não rejeita a independência;
+% - orienta v-estruturas e propaga com as regras de Meek; devolve um PDAG
+%   (arestas não orientadas = orientação não identificável).
+
+% Implementação: pgmpy (\cite{ankan2024}); notebook marimo.
+
+\subsection{Estruturas aprendidas}
+\label{subsec:aprendidas}
+
+% Descrever as redes (Figura~\ref{fig:redes}) e a Tabela~\ref{tab:scores}:
+% número de arestas, BIC de cada uma (o PDAG é avaliado com uma extensão DAG
+% qualquer), cobertor de Markov do diagnóstico em cada rede.
+
+\begin{figure*}[t]
+	\centering
+	\begin{subfigure}{0.48\textwidth}
+		\centering
+		\figuraresultado[\textwidth]{rede-hc.png}{Rede aprendida pelo Hill-Climbing.}
+		\caption{Hill-Climbing (BIC).}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}{0.48\textwidth}
+		\centering
+		\figuraresultado[\textwidth]{rede-pc.png}{Rede aprendida pelo PC.}
+		\caption{PC (qui-quadrado); tracejadas: arestas não orientadas.}
+	\end{subfigure}
+	\caption{Estruturas aprendidas a partir dos dados discretizados.}
+	\label{fig:redes}
+\end{figure*}
+
+\begin{table}[H]
+	\centering
+	\caption{Arestas e score BIC das estruturas aprendidas.}
+	\label{tab:scores}
+	\begin{tabular}{lccc}
+		\toprule
+		Método & Dirigidas & Não dirigidas & BIC \\
+		\midrule
+		\linhasresultado{tab-scores}
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{Comparação}
+\label{subsec:comparacao}
+
+% Métrica: arestas em comum (mesma direção, direção oposta, sem orientação
+% em um dos grafos), arestas exclusivas e structural Hamming distance
+% (\cite{tsamardinos2006}) (Tabela~\ref{tab:comparacao},
+% Figura~\ref{fig:comparacao-hc-pc}).
+
+% Parágrafo -- elicitada x aprendidas: onde o algoritmo concordou com a
+% intuição e onde discordou.
+
+% Parágrafo -- HC x PC: esqueletos parecidos, orientações diferentes.
+
+% Parágrafo -- possíveis razões para as diferenças:
+% - equivalência de Markov (orientações não identificáveis pelos dados);
+% - perda de informação na discretização em tercis;
+% - correlações fortes entre medidas de forma, que podem ser "explicadas"
+%   por caminhos diferentes;
+% - tamanho da amostra (569) frente ao número de parâmetros das CPTs;
+% - sensibilidade a reamostragem (Tabelas~\ref{tab:estabilidade-hc}
+%   e~\ref{tab:estabilidade-pc}, anexo): arestas estáveis no esqueleto mas
+%   com orientação dividida;
+% - ótimos locais do Hill-Climbing e erros em cascata nos testes do PC.
+
+\begin{table*}[t]
+	\centering
+	\caption{Comparação entre estruturas. SHD: structural Hamming distance.}
+	\label{tab:comparacao}
+	\begin{tabular}{lcccccc}
+		\toprule
+		Par & Mesma direção & Direção oposta & Sem orientação & Só no 1º & Só no 2º & SHD \\
+		\midrule
+		\linhasresultado{tab-comparacao}
+		\bottomrule
+	\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+	\centering
+	\figuraresultado[\textwidth]{comparacao-hc-pc.png}{Comparação entre as redes do Hill-Climbing e do PC.}
+	\caption{Redes do Hill-Climbing e do PC com as arestas coloridas pela
+		concordância entre elas.}
+	\label{fig:comparacao-hc-pc}
+\end{figure*}

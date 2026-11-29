@@ -1,0 +1,63 @@
+name: CI TP3
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tp3/**"
+      - ".python-version"
+      - ".github/workflows/ci-tp3.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "tp3/**"
+      - ".python-version"
+      - ".github/workflows/ci-tp3.yml"
+
+defaults:
+  run:
+    working-directory: tp3
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "tp3/uv.lock"
+      - run: uv sync
+      - run: make lint
+
+  test:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "tp3/uv.lock"
+      - run: uv sync
+      - run: make test
+
+  relatorio:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "tp3/uv.lock"
+      - run: uv sync
+      - run: make docs
+      - run: make notebook-html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-tp3
+          path: |
+            tp3/pdf/main.pdf
+            tp3/pdf/notebook.html
+          if-no-files-found: error
