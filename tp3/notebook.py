@@ -11,9 +11,9 @@ def _():
     import numpy as np
     import pandas as pd
 
-    from tp3 import dados, estrutura, grafico, relatorio
+    from tp3 import dados, elicitacao, estrutura, grafico, relatorio
 
-    return dados, estrutura, grafico, mo, np, pd, plt, relatorio
+    return dados, elicitacao, estrutura, grafico, mo, np, pd, plt, relatorio
 
 
 @app.cell(hide_code=True)
@@ -175,6 +175,26 @@ def _(dados, original, plt, preprocessamento):
     figura_discretizacao.tight_layout()
     figura_discretizacao
     return (figura_discretizacao,)
+
+
+@app.cell(hide_code=True)
+def exibir_rede_elicitada(RESULTADOS, elicitacao, grafico, mo, relatorio):
+    _rede = elicitacao.rede_elicitada()
+    _figura = grafico.figura_rede(_rede, "Estrutura elicitada", grafico.posicoes(_rede))
+    relatorio.salvar_figura(_figura, RESULTADOS / "rede-elicitada.png")
+    mo.vstack(
+        [
+            mo.md(f"""
+            ## Estrutura elicitada
+
+            Rede parcial com {len(_rede.nos)} variáveis e {len(_rede.dirigidas)} arestas
+            dirigidas. As setas representam hipóteses de dependência. A interpretação
+            causal exigiria evidências adicionais.
+            """),
+            _figura,
+        ]
+    )
+    return
 
 
 @app.cell(hide_code=True)
