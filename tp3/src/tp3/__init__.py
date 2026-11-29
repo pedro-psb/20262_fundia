@@ -1,1 +1,1 @@
-"""Redes bayesianas no diagnóstico de câncer de mama (Breast Cancer Wisconsin)."""
+"""Redes bayesianas sobre consumo de álcool e desempenho de estudantes (Student Performance)."""

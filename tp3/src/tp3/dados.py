@@ -8,7 +8,7 @@ consumo de álcool) e as notas dos três períodos. Há um arquivo por disciplin
 395 alunos). As cópias do UCI usam ``;`` como separador e as do Kaggle, ``,``.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from itertools import combinations
 from pathlib import Path
 
@@ -21,6 +21,9 @@ FAIXAS = ("baixo", "medio", "alto")
 
 # Numéricas com muitos valores distintos: discretizadas em faixas por quantis.
 NUMERICAS = ("age", "absences", "G1", "G2", "G3")
+
+# Notas parciais: quase determinam G3 e escondem o efeito das demais variáveis sobre ela.
+REMOVIDAS = ("G1", "G2")
 
 # Escalas inteiras curtas: já são categorias ordenadas e ficam com os níveis originais.
 ORDINAIS = (
@@ -157,15 +160,21 @@ def discretizar_quantis(
 ) -> tuple[pd.DataFrame, dict[str, list[float]]]:
     """Substitui ``colunas`` por faixas ordenadas (``rotulos``) definidas por ``cortes_quantis``.
 
-    Retorna o novo DataFrame e os cortes de cada coluna discretizada.
+    Colunas ausentes em ``df`` são ignoradas. Retorna o novo DataFrame e os cortes
+    de cada coluna discretizada.
     """
     discreto = df.copy()
     cortes: dict[str, list[float]] = {}
-    for coluna in colunas:
+    for coluna in (c for c in colunas if c in df.columns):
         cortes[coluna] = cortes_quantis(df[coluna], len(rotulos))
         bordas = [-np.inf, *cortes[coluna], np.inf]
         discreto[coluna] = pd.cut(df[coluna], bins=bordas, labels=list(rotulos), right=True)
     return discreto, cortes
+
+
+def selecionar(df: pd.DataFrame, remover: tuple[str, ...] = REMOVIDAS) -> pd.DataFrame:
+    """Remove as variáveis ``remover``."""
+    return df.drop(columns=list(remover))
 
 
 def codificar(df: pd.DataFrame) -> pd.DataFrame:
@@ -188,19 +197,22 @@ class Preprocessamento:
     """Etapas intermediárias do pré-processamento, para inspeção e relatório."""
 
     original: pd.DataFrame
+    selecionado: pd.DataFrame
     discreto: pd.DataFrame
-    cortes: dict[str, list[float]] = field(default_factory=dict)
-
-    @property
-    def variaveis(self) -> list[str]:
-        return list(self.discreto.columns)
+    cortes: dict[str, list[float]]
 
 
-def preprocessar(disciplina: str = "por", caminho: Path | str | None = None) -> Preprocessamento:
-    """Carrega uma disciplina, discretiza as numéricas em tercis e codifica as categorias."""
+def preprocessar(
+    disciplina: str = "por",
+    caminho: Path | str | None = None,
+    remover: tuple[str, ...] = REMOVIDAS,
+) -> Preprocessamento:
+    """Carrega uma disciplina, remove ``remover``, discretiza as numéricas em tercis e
+    codifica as categorias."""
     original = carregar(disciplina, caminho)
     faltantes = valores_faltantes(original)
     if faltantes.any():
         raise ValueError(f"valores faltantes inesperados: {faltantes[faltantes > 0].to_dict()}")
-    discreto, cortes = discretizar_quantis(original)
-    return Preprocessamento(original, codificar(discreto), cortes)
+    selecionado = selecionar(original, remover)
+    discreto, cortes = discretizar_quantis(selecionado)
+    return Preprocessamento(original, selecionado, codificar(discreto), cortes)

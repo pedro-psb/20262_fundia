@@ -22,36 +22,33 @@
 % Parágrafo 3 -- por que o domínio é adequado a uma rede bayesiana:
 % categorias naturais, dependências plausíveis (escolaridade dos pais ->
 % profissão; sair com amigos -> álcool -> notas), interesse em raciocínio
-% sob incerteza e em explicar predições. Dizer que 33 < 60 variáveis, sem
-% necessidade de seleção (ou justificar se G1/G2 forem removidas).
+% sob incerteza e em explicar predições.
+
+% Seleção: G1 e G2 removidas (correlação de Spearman 0,88 e 0,94 com G3);
+% com elas, G3 seria explicada só pelas notas parciais e o efeito do perfil
+% do aluno ficaria escondido. Cortez e Silva (2008) avaliam a mesma
+% configuração. Restam 31 variáveis.
 
 \begin{table*}[t]
 	\centering
-	\caption{Variáveis do conjunto e número de estados após o pré-processamento.}
+	\caption{Variáveis do conjunto.}
 	\label{tab:variaveis}
 	\footnotesize
-	\begin{tabular}{lllp{9cm}c}
+	\begin{tabular}{lllp{6.5cm}p{4.5cm}}
 		\toprule
-		Variável & Grupo & Tipo & Descrição & Estados \\
+		Variável & Grupo & Tipo & Descrição & Valores \\
 		\midrule
 		\linhasresultado{tab-variaveis}
 		\bottomrule
 	\end{tabular}
 \end{table*}
 
-\begin{figure}[H]
-	\centering
-	\figuraresultado{correlacao.png}{Correlação entre as variáveis numéricas e ordinais.}
-	\caption{Correlação de Spearman entre as variáveis numéricas e ordinais.}
-	\label{fig:correlacao}
-\end{figure}
-
 \subsection{Valores faltantes, discretização e codificação}
 \label{subsec:discretizacao}
 
 % - valores faltantes: nenhum;
-% - discretização em três faixas por quantis (tercis) das cinco variáveis
-%   numéricas: age, absences, G1, G2, G3 (Tabela~\ref{tab:discretizacao},
+% - discretização em três faixas por quantis (tercis) das três variáveis
+%   numéricas restantes: age, absences, G3 (Tabela~\ref{tab:discretizacao},
 %   Figura~\ref{fig:discretizacao}). Valores inteiros com muitos empates
 %   (38% sem faltas): os cortes ficam entre valores distintos, escolhendo a
 %   divisão com frequências mais próximas de n/3 -- explicar por que cortar
@@ -86,6 +83,9 @@
 \subsection{Perguntas de interesse}
 \label{subsec:perguntas}
 
-% Ao menos uma pergunta que a rede deve responder (respondidas na
-% Seção~\ref{sec:inferencia}). Formular como consultas, por exemplo
-% P(G3 | Walc, goout) ou P(Dalc | evidências).
+% Pergunta: sair com amigos (goout) e ter tempo livre (freetime) se
+% relacionam com a nota final (G3) diretamente, ou apenas por meio do
+% consumo de álcool (Dalc, Walc)? Consultas: P(G3 | goout) para cada nível;
+% e se P(G3 | goout, Dalc, Walc) ~ P(G3 | Dalc, Walc) (mediação: G3
+% d-separado de goout e freetime dado Dalc e Walc). Respondida na
+% Seção~\ref{sec:inferencia}.
