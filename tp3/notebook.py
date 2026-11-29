@@ -10,9 +10,9 @@ def _():
     import matplotlib.pyplot as plt
     import pandas as pd
 
-    from tp3 import dados, estrutura, grafico, relatorio
+    from tp3 import dados, elicitacao, estrutura, grafico, relatorio
 
-    return dados, estrutura, grafico, mo, pd, plt, relatorio
+    return dados, elicitacao, estrutura, grafico, mo, pd, plt, relatorio
 
 
 @app.cell(hide_code=True)
@@ -24,7 +24,8 @@ def _(mo):
 
     1. **Domínio e dados**: origem do conjunto, tipos e grupos de variáveis;
     2. **Pré-processamento**: valores faltantes, discretização e codificação;
-    3. **Aprendizado de estrutura**: Hill-Climbing e PC, comparação e estabilidade.
+    3. **Estrutura elicitada**: hipóteses de dependência para uma rede parcial;
+    4. **Aprendizado de estrutura**: Hill-Climbing e PC, comparação e estabilidade.
 
     Tabelas e figuras usadas no relatório são gravadas em `docs/results/`.
     """)
@@ -286,7 +287,51 @@ def _(discreto, mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    ## 3. Aprendizado de estrutura
+    ## 3. Estrutura elicitada
+
+    A rede parcial representa hipóteses de dependência definidas
+    independentemente dos resultados do aprendizado estrutural. Uma
+    interpretação causal exigiria evidências adicionais.
+
+    Para comparar a rede elicitada com uma estrutura aprendida, considere
+    somente pares entre as dez variáveis da elicitação. Distinga as arestas
+    esperadas recuperadas na mesma direção, as recuperadas na direção
+    oposta, as recuperadas sem orientação, as esperadas ausentes e as
+    adicionais encontradas pelo algoritmo. A ausência de uma aresta na
+    elicitação parcial é insuficiente para inferir uma hipótese de independência.
+    """)
+
+
+@app.cell(hide_code=True)
+def exibir_rede_elicitada(RESULTADOS, elicitacao, grafico, mo, relatorio):
+    _rede = elicitacao.rede_elicitada()
+    _posicoes = {
+        "goout": (-2.0, 0.0),
+        "studytime": (0.0, 0.0),
+        "absences": (2.2, 0.0),
+        "Dalc": (-0.35, 1.75),
+        "Walc": (-0.35, -1.75),
+        "freetime": (-1.05, 0.5),
+        "higher": (-0.75, -0.48),
+        "Medu": (-0.78, -0.94),
+        "G3": (1.12, -0.53),
+        "failures": (0.52, -0.94),
+    }
+    _figura = grafico.figura_rede(_rede, "Estrutura elicitada", _posicoes)
+    relatorio.salvar_figura(_figura, RESULTADOS / "rede-elicitada.png")
+    mo.vstack(
+        [
+            mo.md(f"{len(_rede.nos)} variáveis e {len(_rede.dirigidas)} arestas dirigidas."),
+            _figura,
+        ]
+    )
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## 4. Aprendizado de estrutura
 
     A estrutura da rede (quais variáveis dependem diretamente de quais) é
     aprendida dos dados por dois algoritmos de famílias diferentes:
@@ -303,8 +348,8 @@ def _(mo):
       orientação (tracejadas), porque mais de uma direção explica os dados
       igualmente bem.
 
-    Os nós são coloridos pelo grupo da variável e ocupam as mesmas posições em
-    todas as figuras, para facilitar a comparação.
+    Os nós são coloridos pelo grupo da variável e ocupam as mesmas posições nas
+    figuras das redes aprendidas, para facilitar a comparação.
     """)
 
 

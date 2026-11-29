@@ -4,9 +4,31 @@
 \section{Estrutura Elicitada}
 \label{sec:elicitacao}
 
-% Estrutura desenhada antes de qualquer aprendizado, com base no
-% conhecimento sobre as variáveis (Figura~\ref{fig:elicitada}). Justificar
-% cada aresta (ou grupo de arestas).
+A estrutura da Figura~\ref{fig:elicitada} reúne 10 das 31 variáveis usadas
+no aprendizado estrutural e 14 arestas dirigidas. As hipóteses foram
+definidas independentemente dos resultados desse aprendizado.
+
+A escolaridade materna pode estar associada à aspiração de cursar o ensino
+superior (\texttt{Medu}~$\to$~\texttt{higher}), que pode estar associada
+à dedicação aos estudos (\texttt{higher}~$\to$~\texttt{studytime}). Sair
+com amigos (\texttt{goout}) pode estar associado ao consumo de álcool
+em dias úteis (\texttt{Dalc}) e no fim de semana (\texttt{Walc}). Ambos os
+hábitos de consumo podem estar associados ao tempo de estudo
+(\texttt{studytime}) e ao número de faltas (\texttt{absences}).
+
+A disponibilidade de tempo livre (\texttt{freetime}) pode estar associada à
+frequência de saídas com amigos (\texttt{goout}) e à dedicação aos estudos
+(\texttt{studytime}). A frequência dessas saídas também pode estar associada
+à organização do tempo de estudo.
+
+A dedicação aos estudos pode estar associada à nota final (\texttt{G3}),
+e o histórico de reprovações (\texttt{failures}) pode ajudar a explicar
+esse desempenho. As faltas podem estar associadas à nota final.
+
+As setas representam hipóteses de dependência. Uma interpretação causal
+exigiria evidências adicionais. As 21 variáveis omitidas estão fora do
+escopo da elicitação. A ausência de uma aresta nessa estrutura parcial
+é insuficiente para inferir uma hipótese de independência estatística.
 
 \begin{figure}[H]
 	\centering
