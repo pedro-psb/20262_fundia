@@ -1,0 +1,95 @@
+% Enunciado: Seção 2 e Tarefa 1
+% Tamanho sugerido: ~1 coluna
+
+\section{Dados e Pré-processamento}
+\label{sec:dados}
+
+\subsection{Domínio}
+\label{subsec:dominio}
+
+% Parágrafo 1 -- origem: punção aspirativa por agulha fina (PAAF) de massas
+% mamárias; imagens digitalizadas, contornos dos núcleos segmentados e dez
+% medidas por núcleo (\cite{street1993}). Para cada imagem, média, erro
+% padrão e pior valor (média dos três maiores) de cada medida: 30 atributos.
+% 569 amostras, 357 benignas (62,7%) e 212 malignas (37,3%).
+% Disponível no Kaggle (\cite{kaggle-wdbc}), cópia do UCI (\cite{wdbc}).
+
+% Parágrafo 2 -- por que o domínio é adequado a uma rede bayesiana:
+% relações plausíveis entre forma do núcleo (tamanho, irregularidade do
+% contorno) e malignidade; interesse em raciocínio diagnóstico (efeito ->
+% causa) e em explicar a predição.
+
+\subsection{Seleção de variáveis}
+\label{subsec:selecao}
+
+% Justificar a redução de 30 para 8 medidas + diagnóstico:
+% - média e pior valor de uma mesma medida são muito correlacionados
+%   (Tabela~\ref{tab:correlacao}, anexo); manter as três estatísticas
+%   produziria uma rede densa e redundante (o enunciado alerta para isso);
+%   ficamos com as médias;
+% - perímetro e área são praticamente funções do raio (correlação > 0,98
+%   na Figura~\ref{fig:correlacao}) e foram removidos;
+% - resultado: 9 variáveis (Tabela~\ref{tab:variaveis}).
+
+\begin{figure}[H]
+	\centering
+	\figuraresultado{correlacao.png}{Correlação entre as médias das dez medidas.}
+	\caption{Correlação de Pearson entre as médias das dez medidas dos núcleos.}
+	\label{fig:correlacao}
+\end{figure}
+
+\subsection{Valores faltantes, discretização e codificação}
+\label{subsec:discretizacao}
+
+% - valores faltantes: nenhum no conjunto; a coluna vazia "Unnamed: 32" e o
+%   "id" do CSV do Kaggle são descartados;
+% - discretização em três faixas por quantis (tercis): baixo, medio, alto;
+%   justificar (faixas com ~190 amostras cada evitam células vazias nas CPTs,
+%   robustez a assimetria e outliers, interpretação ordinal direta);
+%   limites na Tabela~\ref{tab:variaveis}, histogramas com os cortes na
+%   Figura~\ref{fig:discretizacao};
+% - discutir a perda de informação: em algumas variáveis o tercil não
+%   separa bem as classes (dimensao_fractal, Tabela~\ref{tab:maligno-por-faixa});
+% - codificação: categorias ordenadas (baixo < medio < alto) e diagnóstico
+%   como benigno/maligno.
+
+\begin{table*}[t]
+	\centering
+	\caption{Variáveis da rede e limites dos tercis usados na discretização.}
+	\label{tab:variaveis}
+	\begin{tabular}{llrr}
+		\toprule
+		Variável & Descrição & $q_{1/3}$ & $q_{2/3}$ \\
+		\midrule
+		\linhasresultado{tab-variaveis}
+		\bottomrule
+	\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+	\centering
+	\figuraresultado[\textwidth]{discretizacao.png}{Histogramas por classe com os limites dos tercis.}
+	\caption{Distribuição de cada variável por diagnóstico; as linhas
+		tracejadas são os limites dos tercis.}
+	\label{fig:discretizacao}
+\end{figure*}
+
+\begin{table}[H]
+	\centering
+	\caption{Proporção de tumores malignos em cada faixa.}
+	\label{tab:maligno-por-faixa}
+	\begin{tabular}{lccc}
+		\toprule
+		Variável & baixo & médio & alto \\
+		\midrule
+		\linhasresultado{tab-maligno-por-faixa}
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{Perguntas de interesse}
+\label{subsec:perguntas}
+
+% Ao menos uma pergunta que a rede deve responder (respondidas na
+% Seção~\ref{sec:inferencia}). Formular como consultas, por exemplo
+% P(diagnostico | evidências) ou P(variável | diagnostico).
