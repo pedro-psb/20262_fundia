@@ -29,7 +29,12 @@
 
 % Descrever as redes (Figura~\ref{fig:redes}) e a Tabela~\ref{tab:scores}:
 % número de arestas, BIC de cada uma (o PDAG é avaliado com uma extensão DAG
-% qualquer), cobertor de Markov do diagnóstico em cada rede.
+% qualquer), cobertor de Markov das variáveis de interesse em cada rede
+% (Tabela~\ref{tab:cobertores}).
+% Mencionar que o Hill-Climbing do pgmpy chega a ótimos locais diferentes
+% conforme a ordem em que examina as operações (a mesma execução com outra
+% semente de hash do Python muda algumas arestas); os resultados usam
+% PYTHONHASHSEED=0.
 
 \begin{figure*}[t]
 	\centering
@@ -61,6 +66,20 @@
 	\end{tabular}
 \end{table}
 
+\begin{table}[H]
+	\centering
+	\caption{Cobertor de Markov das variáveis de interesse.}
+	\label{tab:cobertores}
+	\footnotesize
+	\begin{tabular}{lp{3cm}p{3cm}}
+		\toprule
+		Variável & Hill-Climbing & PC \\
+		\midrule
+		\linhasresultado{tab-cobertores}
+		\bottomrule
+	\end{tabular}
+\end{table}
+
 \subsection{Comparação}
 \label{subsec:comparacao}
 
@@ -77,9 +96,10 @@
 % Parágrafo -- possíveis razões para as diferenças:
 % - equivalência de Markov (orientações não identificáveis pelos dados);
 % - perda de informação na discretização em tercis;
-% - correlações fortes entre medidas de forma, que podem ser "explicadas"
-%   por caminhos diferentes;
-% - tamanho da amostra (569) frente ao número de parâmetros das CPTs;
+% - variáveis muito associadas (G1, G2, G3; Dalc e Walc; Medu e Fedu), que
+%   podem ser "explicadas" por caminhos diferentes;
+% - tamanho da amostra (649) frente ao número de parâmetros das CPTs
+%   (variáveis com 4 ou 5 níveis, como Mjob e Walc);
 % - sensibilidade a reamostragem (Tabelas~\ref{tab:estabilidade-hc}
 %   e~\ref{tab:estabilidade-pc}, anexo): arestas estáveis no esqueleto mas
 %   com orientação dividida;

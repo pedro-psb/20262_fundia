@@ -3,7 +3,7 @@
 Grupo: Pedro Pessoa, Diogo Muzzi, Paulo Gomes
 Disciplina: Fundamentos de Inteligência Artificial
 
-Redes bayesianas sobre o [Breast Cancer Wisconsin (Diagnostic)](https://www.kaggle.com/datasets/uciml/breast-cancer-wisconsin-data).
+Redes bayesianas sobre o [Student Alcohol Consumption](https://www.kaggle.com/datasets/uciml/student-alcohol-consumption) (cópia do *Student Performance* do UCI). Os CSVs ficam em `data/`.
 A análise está no notebook [marimo](https://marimo.io) `notebook.py`, que grava as tabelas e figuras do relatório em `docs/results/`.
 
 ## Marimo

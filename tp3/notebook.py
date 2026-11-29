@@ -19,15 +19,17 @@ def _():
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    # Redes bayesianas no diagnóstico de câncer de mama
+    # Redes bayesianas no consumo de álcool e desempenho de estudantes
 
-    Conjunto *Breast Cancer Wisconsin (Diagnostic)*, conhecido como **WDBC**
-    (*Wisconsin Diagnostic Breast Cancer*): 569 tumores descritos por medidas
-    dos núcleos celulares em imagens de punção aspirativa por agulha fina, com o
-    diagnóstico (benigno ou maligno). Foi publicado no **UCI** *Machine Learning
-    Repository*, mantido pela Universidade da Califórnia em Irvine. O
-    [dataset do Kaggle](https://www.kaggle.com/datasets/uciml/breast-cancer-wisconsin-data)
-    é uma cópia dele, e aqui os dados vêm da cópia embutida no scikit-learn.
+    Conjunto *Student Performance* (Cortez e Silva, 2008), publicado no **UCI**
+    *Machine Learning Repository* (mantido pela Universidade da Califórnia em
+    Irvine) e redistribuído no Kaggle como
+    [*Student Alcohol Consumption*](https://www.kaggle.com/datasets/uciml/student-alcohol-consumption).
+    São alunos do ensino secundário de duas escolas portuguesas, descritos por
+    atributos demográficos, familiares, escolares, sociais (inclusive consumo de
+    álcool) e pelas notas dos três períodos. Há um arquivo por disciplina
+    (português e matemática); usamos o de português, que tem mais alunos. Os CSVs
+    ficam em `data/`.
 
     Tabelas e figuras usadas no relatório são gravadas em `docs/results/`.
     """)
@@ -37,7 +39,25 @@ def _(mo):
 def _(mo):
     RESULTADOS = mo.notebook_dir() / "docs" / "results"
     SEMENTE = 0
-    return RESULTADOS, SEMENTE
+    DISCIPLINA = "por"
+    VARIAVEIS_DE_INTERESSE = ("Dalc", "Walc", "G3")
+    return DISCIPLINA, RESULTADOS, SEMENTE, VARIAVEIS_DE_INTERESSE
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    import os
+
+    mo.stop(
+        os.environ.get("PYTHONHASHSEED") == "0",
+        mo.callout(
+            mo.md(
+                "`PYTHONHASHSEED` não está fixado: o Hill-Climbing pode chegar a estruturas "
+                "diferentes a cada execução. Abra o notebook com `make notebook`."
+            ),
+            kind="warn",
+        ),
+    )
 
 
 @app.cell(hide_code=True)
@@ -50,77 +70,60 @@ def _(mo):
 
 
 @app.cell
-def _(dados):
-    preprocessamento = dados.preprocessar()
-    wdbc = preprocessamento.wdbc
-    wdbc.head()
-    return preprocessamento, wdbc
+def _(DISCIPLINA, dados):
+    preprocessamento = dados.preprocessar(DISCIPLINA)
+    original = preprocessamento.original
+    original.head()
+    return original, preprocessamento
 
 
 @app.cell
-def _(dados, mo, wdbc):
-    _faltantes = int(dados.valores_faltantes(wdbc).sum())
-    _classes = wdbc["diagnosis"].value_counts()
+def _(dados, mo, original, pd):
+    _faltantes = int(dados.valores_faltantes(original).sum())
+    _tipos = pd.Series([dados.tipo(_v, original) for _v in original.columns]).value_counts()
     mo.md(f"""
-    - {wdbc.shape[0]} amostras, {wdbc.shape[1] - 1} atributos contínuos e o diagnóstico;
-    - valores faltantes: {_faltantes};
-    - benignos: {_classes["B"]} ({_classes["B"] / len(wdbc):.1%}),
-      malignos: {_classes["M"]} ({_classes["M"] / len(wdbc):.1%}).
-    """)
-
-
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    ### Seleção de variáveis
-
-    Cada medida aparece três vezes (média, erro padrão e pior valor). A média e o
-    pior valor de uma mesma medida são fortemente correlacionados, e perímetro e
-    área são praticamente funções do raio.
+    - {original.shape[0]} alunos e {original.shape[1]} variáveis
+      ({", ".join(f"{_n} {_t}s" for _t, _n in _tipos.items())});
+    - valores faltantes: {_faltantes}.
     """)
 
 
 @app.cell
-def _(dados, pd, wdbc):
-    correlacao_estatisticas = pd.DataFrame(
-        {
-            "medida": list(dados.MEDIDAS.values()),
-            "mean x worst": [
-                wdbc[dados.coluna_wdbc(m, "mean")].corr(wdbc[dados.coluna_wdbc(m, "worst")])
-                for m in dados.MEDIDAS
-            ],
-            "mean x se": [
-                wdbc[dados.coluna_wdbc(m, "mean")].corr(wdbc[dados.coluna_wdbc(m, "se")])
-                for m in dados.MEDIDAS
-            ],
-        }
+def _(dados, original, pd, preprocessamento):
+    _grupo = {_v: _g for _g, _vs in dados.GRUPOS.items() for _v in _vs}
+    tabela_variaveis = pd.DataFrame(
+        [
+            {
+                "variavel": _v,
+                "grupo": _grupo[_v],
+                "tipo": dados.tipo(_v, original),
+                "descricao": dados.DESCRICOES[_v],
+                "estados": len(preprocessamento.discreto[_v].cat.categories),
+            }
+            for _g in dados.GRUPOS.values()
+            for _v in _g
+        ]
     )
-    correlacao_estatisticas
-    return (correlacao_estatisticas,)
+    tabela_variaveis
+    return (tabela_variaveis,)
 
 
 @app.cell
-def _(dados, np, plt, wdbc):
-    _medias = wdbc[[dados.coluna_wdbc(m) for m in dados.MEDIDAS]]
-    _medias.columns = list(dados.MEDIDAS.values())
-    _corr = _medias.corr()
-    figura_correlacao, _ax = plt.subplots(figsize=(6.5, 5.5))
+def _(dados, np, original, plt):
+    _colunas = [
+        _v for _g in dados.GRUPOS.values() for _v in _g if _v in dados.NUMERICAS + dados.ORDINAIS
+    ]
+    _corr = original[_colunas].corr(method="spearman")
+    figura_correlacao, _ax = plt.subplots(figsize=(8, 7))
     _im = _ax.imshow(_corr, cmap="RdBu_r", vmin=-1, vmax=1)
     _ax.set_xticks(range(len(_corr)), _corr.columns, rotation=60, ha="right")
     _ax.set_yticks(range(len(_corr)), _corr.columns)
-    for (_i, _j), _v in np.ndenumerate(_corr.to_numpy()):
-        _ax.text(_j, _i, f"{_v:.2f}", ha="center", va="center", fontsize=7)
-    figura_correlacao.colorbar(_im, ax=_ax, shrink=0.8, label="correlação de Pearson")
+    for (_i, _j), _r in np.ndenumerate(_corr.to_numpy()):
+        _ax.text(_j, _i, f"{_r:.2f}", ha="center", va="center", fontsize=6)
+    figura_correlacao.colorbar(_im, ax=_ax, shrink=0.8, label="correlação de Spearman")
     figura_correlacao.tight_layout()
     figura_correlacao
     return (figura_correlacao,)
-
-
-@app.cell
-def _(preprocessamento):
-    selecionado = preprocessamento.selecionado
-    selecionado.describe().T
-    return (selecionado,)
 
 
 @app.cell(hide_code=True)
@@ -128,65 +131,50 @@ def _(mo):
     mo.md(r"""
     ### Discretização
 
-    Cada variável contínua é dividida em três faixas de mesma frequência
-    (tercis): `baixo`, `medio` e `alto`.
+    As variáveis numéricas (idade, faltas e notas) são divididas em três faixas
+    por quantis (tercis): `baixo`, `medio` e `alto`. Como os valores são inteiros
+    e há muitos empates (38% dos alunos não têm faltas), os cortes ficam entre
+    valores distintos, escolhidos para deixar as faixas com frequências o mais
+    próximas possível. As escalas ordinais curtas (1 a 5, 0 a 4) e as categóricas
+    mantêm os níveis originais.
     """)
 
 
 @app.cell
-def _(dados, pd, preprocessamento):
+def _(dados, original, pd, preprocessamento):
     discreto = preprocessamento.discreto
-    tabela_limites = pd.DataFrame(
+
+    def _intervalo(valores):
+        _lo, _hi = int(valores.min()), int(valores.max())
+        _faixa = str(_lo) if _lo == _hi else f"{_lo}--{_hi}"
+        return f"{_faixa} ({len(valores)})"
+
+    tabela_discretizacao = pd.DataFrame(
         [
             {
                 "variavel": _v,
-                "descricao": dados.DESCRICOES[_v],
-                "tercil 1": _l[1],
-                "tercil 2": _l[2],
+                **{_f: _intervalo(original.loc[discreto[_v] == _f, _v]) for _f in dados.FAIXAS},
             }
-            for _v, _l in preprocessamento.limites.items()
+            for _v in dados.NUMERICAS
         ]
     )
-    tabela_limites
-    return discreto, tabela_limites
+    tabela_discretizacao
+    return discreto, tabela_discretizacao
 
 
 @app.cell
-def _(dados, plt, preprocessamento, selecionado):
-    _variaveis = list(preprocessamento.limites)
-    figura_discretizacao, _eixos = plt.subplots(2, 4, figsize=(12, 5.5))
-    for _ax, _v in zip(_eixos.flat, _variaveis, strict=True):
-        for _classe, _cor in zip(dados.CLASSES, ("#4a6fa5", "#b03a2e"), strict=True):
-            _ax.hist(
-                selecionado.loc[selecionado[dados.ALVO] == _classe, _v],
-                bins=30,
-                alpha=0.55,
-                color=_cor,
-                label=_classe,
-            )
-        for _corte in preprocessamento.limites[_v][1:-1]:
-            _ax.axvline(_corte, color="#333", ls="--", lw=1)
+def _(dados, original, plt, preprocessamento):
+    figura_discretizacao, _eixos = plt.subplots(1, len(dados.NUMERICAS), figsize=(14, 2.8))
+    for _ax, _v in zip(_eixos, dados.NUMERICAS, strict=True):
+        _contagens = original[_v].value_counts().sort_index()
+        _ax.bar(_contagens.index, _contagens.to_numpy(), width=0.85, color="#4a6fa5")
+        for _corte in preprocessamento.cortes[_v]:
+            _ax.axvline(_corte + 0.5, color="#333", ls="--", lw=1)
         _ax.set_title(_v)
         _ax.set_yticks([])
-    _eixos.flat[0].legend()
     figura_discretizacao.tight_layout()
     figura_discretizacao
     return (figura_discretizacao,)
-
-
-@app.cell
-def _(dados, discreto, pd):
-    distribuicao_por_classe = pd.concat(
-        {
-            _v: pd.crosstab(discreto[_v], discreto[dados.ALVO], normalize="index")["maligno"]
-            for _v in discreto.columns
-            if _v != dados.ALVO
-        },
-        axis=1,
-    ).T
-    distribuicao_por_classe.columns = [f"P(maligno | {c})" for c in distribuicao_por_classe]
-    distribuicao_por_classe
-    return (distribuicao_por_classe,)
 
 
 @app.cell(hide_code=True)
@@ -210,18 +198,16 @@ def _(discreto, estrutura):
 
 
 @app.cell
-def _(grafico, plt, rede_hc, rede_pc):
-    _pos = grafico.posicoes(rede_hc.nos | rede_pc.nos)
-    figura_hc, _ax = plt.subplots(figsize=(5.5, 5.2))
-    grafico.desenhar(rede_hc, _ax, "Hill-Climbing (BIC)", _pos)
-    figura_pc, _ax = plt.subplots(figsize=(5.5, 5.2))
-    grafico.desenhar(rede_pc, _ax, "PC (qui-quadrado)", _pos)
-    return figura_hc, figura_pc
+def _(grafico, rede_hc, rede_pc):
+    posicoes = grafico.posicoes(rede_hc, rede_pc)
+    figura_hc = grafico.figura_rede(rede_hc, "Hill-Climbing (BIC)", posicoes)
+    figura_pc = grafico.figura_rede(rede_pc, "PC (qui-quadrado)", posicoes)
+    return figura_hc, figura_pc, posicoes
 
 
 @app.cell
 def _(figura_hc, figura_pc, mo):
-    mo.hstack([figura_hc, figura_pc])
+    mo.ui.tabs({"Hill-Climbing": figura_hc, "PC": figura_pc})
 
 
 @app.cell
@@ -249,10 +235,10 @@ def _(mo):
 
 
 @app.cell
-def _(estrutura, grafico, rede_hc, rede_pc):
+def _(estrutura, grafico, posicoes, rede_hc, rede_pc):
     comparacao_hc_pc = estrutura.comparar(rede_hc, rede_pc)
     figura_comparacao_hc_pc = grafico.figura_comparacao(
-        rede_hc, rede_pc, "Hill-Climbing (BIC)", "PC (qui-quadrado)", comparacao_hc_pc
+        rede_hc, rede_pc, "Hill-Climbing (BIC)", "PC (qui-quadrado)", comparacao_hc_pc, posicoes
     )
     figura_comparacao_hc_pc
     return comparacao_hc_pc, figura_comparacao_hc_pc
@@ -266,15 +252,21 @@ def _(comparacao_hc_pc, pd):
 
 
 @app.cell
-def _(dados, estrutura, mo, rede_hc, rede_pc):
-    _mb_hc = sorted(estrutura.cobertor_de_markov(rede_hc, dados.ALVO))
-    _mb_pc = sorted(estrutura.cobertor_de_markov(rede_pc, dados.ALVO))
-    mo.md(f"""
-    Cobertor de Markov de `{dados.ALVO}`:
-
-    - Hill-Climbing: {", ".join(_mb_hc)}
-    - PC: {", ".join(_mb_pc)}
-    """)
+def _(VARIAVEIS_DE_INTERESSE, estrutura, pd, rede_hc, rede_pc):
+    tabela_cobertores = pd.DataFrame(
+        [
+            {
+                "variavel": _v,
+                **{
+                    _nome: ", ".join(sorted(estrutura.cobertor_de_markov(_g, _v))) or "--"
+                    for _nome, _g in [("Hill-Climbing", rede_hc), ("PC", rede_pc)]
+                },
+            }
+            for _v in VARIAVEIS_DE_INTERESSE
+        ]
+    )
+    tabela_cobertores
+    return (tabela_cobertores,)
 
 
 @app.cell(hide_code=True)
@@ -319,8 +311,6 @@ def _(mo):
 @app.cell
 def _(
     RESULTADOS,
-    correlacao_estatisticas,
-    distribuicao_por_classe,
     estabilidade_hc,
     estabilidade_pc,
     figura_comparacao_hc_pc,
@@ -330,49 +320,41 @@ def _(
     figura_pc,
     mo,
     relatorio,
+    tabela_cobertores,
     tabela_comparacao,
-    tabela_limites,
+    tabela_discretizacao,
     tabela_scores,
+    tabela_variaveis,
 ):
-    def _tres(x):
-        return f"{x:.3g}"
-
     def _pct(x):
         return f"{100 * x:.0f}\\%"
 
+    def _sem_escape(x):
+        return str(x)
+
     def _estabilidade(tabela):
-        _t = tabela[tabela["frequencia"] >= 0.1].copy()
+        _t = tabela[tabela["frequencia"] >= 0.3].copy()
         _t.insert(0, "aresta", _t["u"] + " -- " + _t["v"])
         return _t.drop(columns=["u", "v"])
 
-    _maligno = distribuicao_por_classe.reset_index(names="variavel")
+    _orientacoes = {c: _pct for c in ["frequencia", "u->v", "v->u", "u-v"]}
     _arquivos = [
+        relatorio.salvar_tabela(tabela_variaveis, RESULTADOS / "tab-variaveis.tex"),
         relatorio.salvar_tabela(
-            tabela_limites,
-            RESULTADOS / "tab-variaveis.tex",
-            {"tercil 1": _tres, "tercil 2": _tres},
-        ),
-        relatorio.salvar_tabela(
-            correlacao_estatisticas, RESULTADOS / "tab-correlacao-estatisticas.tex"
-        ),
-        relatorio.salvar_tabela(
-            _maligno,
-            RESULTADOS / "tab-maligno-por-faixa.tex",
-            {c: _pct for c in _maligno.columns[1:]},
+            tabela_discretizacao,
+            RESULTADOS / "tab-discretizacao.tex",
+            {_f: _sem_escape for _f in ("baixo", "medio", "alto")},
         ),
         relatorio.salvar_tabela(
             tabela_scores, RESULTADOS / "tab-scores.tex", {"BIC": lambda x: f"{x:.1f}"}
         ),
         relatorio.salvar_tabela(tabela_comparacao, RESULTADOS / "tab-comparacao.tex"),
+        relatorio.salvar_tabela(tabela_cobertores, RESULTADOS / "tab-cobertores.tex"),
         relatorio.salvar_tabela(
-            _estabilidade(estabilidade_hc),
-            RESULTADOS / "tab-estabilidade-hc.tex",
-            {c: _pct for c in ["frequencia", "u->v", "v->u", "u-v"]},
+            _estabilidade(estabilidade_hc), RESULTADOS / "tab-estabilidade-hc.tex", _orientacoes
         ),
         relatorio.salvar_tabela(
-            _estabilidade(estabilidade_pc),
-            RESULTADOS / "tab-estabilidade-pc.tex",
-            {c: _pct for c in ["frequencia", "u->v", "v->u", "u-v"]},
+            _estabilidade(estabilidade_pc), RESULTADOS / "tab-estabilidade-pc.tex", _orientacoes
         ),
         relatorio.salvar_figura(figura_correlacao, RESULTADOS / "correlacao.png"),
         relatorio.salvar_figura(figura_discretizacao, RESULTADOS / "discretizacao.png"),

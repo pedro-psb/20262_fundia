@@ -8,6 +8,9 @@ RESULTS_DIR = $(TEX_WORKDIR)/results
 SRC_FILES = $(wildcard $(CURDIR)/src/tp3/*.py)
 ANALISE_STAMP = $(RESULTS_DIR)/.analise.stamp
 
+# O Hill-Climbing do pgmpy percorre conjuntos de strings; fixar o hash deixa o resultado reprodutível.
+export PYTHONHASHSEED := 0
+
 # Imagem TeX Live usada no build final (https://github.com/xu-cheng/latex-docker)
 LATEX_IMAGE ?= ghcr.io/xu-cheng/texlive-full:latest
 CONTAINER ?= docker
@@ -82,6 +85,6 @@ docs-format: ## Formata os arquivos .tex com latexindent
 	done
 
 .PHONY: zip
-zip: ## Empacota src, tests, notebook, pyproject.toml e README.md em um .zip
+zip: ## Empacota src, tests, data, notebook, pyproject.toml e README.md em um .zip
 	rm -f $(ZIP_FILE)
-	zip -r $(ZIP_FILE) src tests notebook.py pyproject.toml uv.lock README.md -x '*__pycache__*' -x '*.pyc'
+	zip -r $(ZIP_FILE) src tests data notebook.py pyproject.toml uv.lock README.md -x '*__pycache__*' -x '*.pyc'
