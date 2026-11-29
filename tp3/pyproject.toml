@@ -1,0 +1,50 @@
+[project]
+name = "tp3"
+version = "0.1.0"
+description = "TP3 - Fundamentos de Inteligência Artificial (2026/2)"
+readme = "README.md"
+authors = [
+    { name = "Pedro Brochado", email = "pedropsb95@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "marimo>=0.26.0",
+    "matplotlib>=3.11.2",
+    "networkx>=3.7",
+    "pandas>=3.1.1",
+    "pgmpy>=1.1.2",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.16,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["tp3"]
+
+[tool.mypy]
+python_version = "3.13"
+files = ["src"]
+ignore_missing_imports = true
+
+[tool.ruff.lint.per-file-ignores]
+# marimo exibe a última expressão de cada célula
+"notebook.py" = ["B018"]
+
+[tool.marimo.runtime]
+# reexecuta as células afetadas quando um módulo de src/tp3 muda
+auto_reload = "autorun"

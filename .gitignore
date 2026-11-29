@@ -14,3 +14,7 @@ _build
 *.zip
 *.helix
 .analise.stamp
+/tp2/docs/results/
+/tp3/docs/results/
+__marimo__/
+*.html

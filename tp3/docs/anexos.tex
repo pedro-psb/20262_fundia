@@ -1,0 +1,37 @@
+% Anexos: material complementar. Apague um bloco que ficar vazio.
+
+\appendices
+
+\section{Estabilidade das arestas}
+\label{anexo:estabilidade}
+
+% Frequência de cada aresta em 100 reamostragens bootstrap e a fração de
+% cada orientação. Só arestas presentes em pelo menos 30% das reamostragens.
+
+\begin{table}[H]
+	\centering
+	\caption{Estabilidade das arestas do Hill-Climbing em 100 reamostragens (frequência $\geq$ 30\%).}
+	\label{tab:estabilidade-hc}
+	\footnotesize
+	\begin{tabular}{lcccc}
+		\toprule
+		Aresta $u$ -- $v$ & Freq. & $u \to v$ & $v \to u$ & $u - v$ \\
+		\midrule
+		\linhasresultado{tab-estabilidade-hc}
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{table}[H]
+	\centering
+	\caption{Estabilidade das arestas do PC em 100 reamostragens (frequência $\geq$ 30\%).}
+	\label{tab:estabilidade-pc}
+	\footnotesize
+	\begin{tabular}{lcccc}
+		\toprule
+		Aresta $u$ -- $v$ & Freq. & $u \to v$ & $v \to u$ & $u - v$ \\
+		\midrule
+		\linhasresultado{tab-estabilidade-pc}
+		\bottomrule
+	\end{tabular}
+\end{table}
