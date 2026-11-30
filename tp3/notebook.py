@@ -303,9 +303,9 @@ def _(mo):
 
 
 @app.cell(hide_code=True)
-def exibir_rede_elicitada(RESULTADOS, elicitacao, grafico, mo, relatorio):
-    _rede = elicitacao.rede_elicitada()
-    _posicoes = {
+def exibir_rede_elicitada(elicitacao, grafico, mo):
+    rede_elicitada = elicitacao.rede_elicitada()
+    posicoes_elicitada = {
         "goout": (-2.0, 0.0),
         "studytime": (0.0, 0.0),
         "absences": (2.2, 0.0),
@@ -317,15 +317,19 @@ def exibir_rede_elicitada(RESULTADOS, elicitacao, grafico, mo, relatorio):
         "G3": (1.12, -0.53),
         "failures": (0.52, -0.94),
     }
-    _figura = grafico.figura_rede(_rede, "Estrutura elicitada", _posicoes)
-    relatorio.salvar_figura(_figura, RESULTADOS / "rede-elicitada.png")
+    figura_elicitada = grafico.figura_rede(
+        rede_elicitada, "Estrutura elicitada", posicoes_elicitada
+    )
     mo.vstack(
         [
-            mo.md(f"{len(_rede.nos)} variáveis e {len(_rede.dirigidas)} arestas dirigidas."),
-            _figura,
+            mo.md(
+                f"{len(rede_elicitada.nos)} variáveis e "
+                f"{len(rede_elicitada.dirigidas)} arestas dirigidas."
+            ),
+            figura_elicitada,
         ]
     )
-    return
+    return figura_elicitada, posicoes_elicitada, rede_elicitada
 
 
 @app.cell(hide_code=True)
@@ -412,24 +416,120 @@ def _(mo):
     arestas exclusivas e as de orientação diferente: é o número de edições para
     transformar uma rede na outra. Na figura, as cores indicam essa
     classificação.
+
+    Como a estrutura elicitada cobre apenas 10 das 31 variáveis, a comparação
+    com Hill-Climbing e PC é feita sobre o **subgrafo induzido** por essas 10
+    variáveis em cada rede aprendida.
     """)
 
 
 @app.cell
-def _(estrutura, grafico, posicoes, rede_hc, rede_pc):
+def _(estrutura, grafico, posicoes, posicoes_elicitada, rede_elicitada, rede_hc, rede_pc):
+    rede_hc_elicitada = rede_hc.subgrafo(rede_elicitada.nos)
+    rede_pc_elicitada = rede_pc.subgrafo(rede_elicitada.nos)
+
+    comparacao_elicitada_hc = estrutura.comparar(rede_elicitada, rede_hc_elicitada)
+    comparacao_elicitada_pc = estrutura.comparar(rede_elicitada, rede_pc_elicitada)
     comparacao_hc_pc = estrutura.comparar(rede_hc, rede_pc)
+
+    figura_comparacao_elicitada_hc = grafico.figura_comparacao(
+        rede_elicitada,
+        rede_hc_elicitada,
+        "Estrutura elicitada",
+        "Hill-Climbing (subgrafo)",
+        comparacao_elicitada_hc,
+        posicoes_elicitada,
+    )
+    figura_comparacao_elicitada_pc = grafico.figura_comparacao(
+        rede_elicitada,
+        rede_pc_elicitada,
+        "Estrutura elicitada",
+        "PC (subgrafo)",
+        comparacao_elicitada_pc,
+        posicoes_elicitada,
+    )
     figura_comparacao_hc_pc = grafico.figura_comparacao(
         rede_hc, rede_pc, "Hill-Climbing (BIC)", "PC (qui-quadrado)", comparacao_hc_pc, posicoes
     )
-    figura_comparacao_hc_pc
-    return comparacao_hc_pc, figura_comparacao_hc_pc
+    return (
+        comparacao_elicitada_hc,
+        comparacao_elicitada_pc,
+        comparacao_hc_pc,
+        figura_comparacao_elicitada_hc,
+        figura_comparacao_elicitada_pc,
+        figura_comparacao_hc_pc,
+        rede_hc_elicitada,
+        rede_pc_elicitada,
+    )
 
 
 @app.cell
-def _(comparacao_hc_pc, pd):
-    tabela_comparacao = pd.DataFrame([{"par": "HC x PC", **comparacao_hc_pc.resumo()}])
+def _(
+    figura_comparacao_elicitada_hc,
+    figura_comparacao_elicitada_pc,
+    figura_comparacao_hc_pc,
+    mo,
+):
+    mo.ui.tabs(
+        {
+            "Elicitada x Hill-Climbing": figura_comparacao_elicitada_hc,
+            "Elicitada x PC": figura_comparacao_elicitada_pc,
+            "Hill-Climbing x PC": figura_comparacao_hc_pc,
+        }
+    )
+
+
+@app.cell
+def _(comparacao_elicitada_hc, comparacao_elicitada_pc, comparacao_hc_pc, pd):
+    tabela_comparacao = pd.DataFrame(
+        [
+            {"par": "Elicitada x HC (10 vars.)", **comparacao_elicitada_hc.resumo()},
+            {"par": "Elicitada x PC (10 vars.)", **comparacao_elicitada_pc.resumo()},
+            {"par": "HC x PC (31 vars.)", **comparacao_hc_pc.resumo()},
+        ]
+    )
     tabela_comparacao
     return (tabela_comparacao,)
+
+
+@app.cell(hide_code=True)
+def _(
+    comparacao_elicitada_hc,
+    comparacao_elicitada_pc,
+    mo,
+    rede_hc_elicitada,
+    rede_pc_elicitada,
+):
+    def _dirigidas(arestas):
+        return ", ".join(f"`{u} -> {v}`" for u, v in sorted(arestas)) or "--"
+
+    def _pares(pares, grafo=None):
+        itens = []
+        for par in sorted(tuple(sorted(p)) for p in pares):
+            u, v = par
+            if grafo is not None and (u, v) in grafo.dirigidas:
+                itens.append(f"`{u} -> {v}`")
+            elif grafo is not None and (v, u) in grafo.dirigidas:
+                itens.append(f"`{v} -> {u}`")
+            else:
+                itens.append(f"`{u} -- {v}`")
+        return ", ".join(itens) or "--"
+
+    def _bloco(titulo, comp, subgrafo):
+        return (
+            f"**{titulo}**\n\n"
+            f"- Mesma direção: {_dirigidas(comp.mesma_direcao)}\n"
+            f"- Direção oposta (orientação elicitada): {_dirigidas(comp.direcao_oposta)}\n"
+            f"- Sem orientação no algoritmo: {_pares(comp.sem_orientacao)}\n"
+            f"- Só na elicitada (ausentes no algoritmo): {_pares(comp.so_a)}\n"
+            f"- Adicionais no algoritmo: {_pares(comp.so_b, subgrafo)}"
+        )
+
+    mo.md(
+        _bloco("Elicitada x Hill-Climbing", comparacao_elicitada_hc, rede_hc_elicitada)
+        + "\n\n"
+        + _bloco("Elicitada x PC", comparacao_elicitada_pc, rede_pc_elicitada)
+    )
 
 
 @app.cell(hide_code=True)
@@ -511,8 +611,11 @@ def _(
     RESULTADOS,
     estabilidade_hc,
     estabilidade_pc,
+    figura_comparacao_elicitada_hc,
+    figura_comparacao_elicitada_pc,
     figura_comparacao_hc_pc,
     figura_discretizacao,
+    figura_elicitada,
     figura_hc,
     figura_pc,
     mo,
@@ -554,8 +657,15 @@ def _(
             _estabilidade(estabilidade_pc), RESULTADOS / "tab-estabilidade-pc.tex", _orientacoes
         ),
         relatorio.salvar_figura(figura_discretizacao, RESULTADOS / "discretizacao.png"),
+        relatorio.salvar_figura(figura_elicitada, RESULTADOS / "rede-elicitada.png"),
         relatorio.salvar_figura(figura_hc, RESULTADOS / "rede-hc.png"),
         relatorio.salvar_figura(figura_pc, RESULTADOS / "rede-pc.png"),
+        relatorio.salvar_figura(
+            figura_comparacao_elicitada_hc, RESULTADOS / "comparacao-elicitada-hc.png"
+        ),
+        relatorio.salvar_figura(
+            figura_comparacao_elicitada_pc, RESULTADOS / "comparacao-elicitada-pc.png"
+        ),
         relatorio.salvar_figura(figura_comparacao_hc_pc, RESULTADOS / "comparacao-hc-pc.png"),
     ]
     mo.md("\n".join(f"- `{a.relative_to(RESULTADOS.parent.parent)}`" for a in _arquivos))

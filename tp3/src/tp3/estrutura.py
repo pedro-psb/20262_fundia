@@ -62,6 +62,15 @@ class Grafo:
     def vizinhos(self, no: str) -> set[str]:
         return {v for a in self.esqueleto if no in a for v in a if v != no}
 
+    def subgrafo(self, nos: Iterable[str]) -> "Grafo":
+        """Subgrafo induzido por ``nos`` (mantém apenas arestas entre nós do conjunto)."""
+        selecionados = frozenset(nos) & self.nos
+        dirigidas = frozenset(
+            (u, v) for u, v in self.dirigidas if u in selecionados and v in selecionados
+        )
+        nao_dirigidas = frozenset(par for par in self.nao_dirigidas if par <= selecionados)
+        return Grafo(selecionados, dirigidas, nao_dirigidas)
+
     def para_dag(self) -> DAG:
         """DAG com as arestas dirigidas; as não dirigidas são orientadas pela ordem alfabética
         quando isso não cria ciclo (e no sentido oposto, caso contrário)."""
