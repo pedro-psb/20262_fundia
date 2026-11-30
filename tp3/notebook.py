@@ -10,9 +10,9 @@ def _():
     import matplotlib.pyplot as plt
     import pandas as pd
 
-    from tp3 import dados, elicitacao, estrutura, grafico, relatorio
+    from tp3 import dados, elicitacao, estrutura, grafico, inferencia, relatorio
 
-    return dados, elicitacao, estrutura, grafico, mo, pd, plt, relatorio
+    return dados, elicitacao, estrutura, grafico, inferencia, mo, pd, plt, relatorio
 
 
 @app.cell(hide_code=True)
@@ -25,7 +25,8 @@ def _(mo):
     1. **Domínio e dados**: origem do conjunto, tipos e grupos de variáveis;
     2. **Pré-processamento**: valores faltantes, discretização e codificação;
     3. **Estrutura elicitada**: hipóteses de dependência para uma rede parcial;
-    4. **Aprendizado de estrutura**: Hill-Climbing e PC, comparação e estabilidade.
+    4. **Aprendizado de estrutura**: Hill-Climbing e PC, comparação e estabilidade;
+    5. **Parâmetros e inferência**: estimação das CPTs e consultas sob diferentes evidências.
 
     Tabelas e figuras usadas no relatório são gravadas em `docs/results/`.
     """)
@@ -599,6 +600,212 @@ def _(estabilidade_hc, estabilidade_pc, mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    ## 5. Parâmetros e inferência
+
+    Para parametrizar a rede e realizar inferência exata, adotamos a estrutura
+    aprendida pelo **Hill-Climbing (BIC)**, por já produzir um DAG completo e
+    atingir maior score BIC nos dados.
+
+    ### Estimação das CPTs
+
+    Comparamos a **estimação por máxima verossimilhança (MLE)** com a
+    **estimação bayesiana com prior BDeu** ($N_{\text{eq}} = 10$). Como algumas
+    variáveis têm níveis raros, o MLE gera probabilidades exatamente nulas para
+    combinações não observadas na amostra; o prior BDeu suaviza essas células
+    mantendo todas as distribuições estritamente positivas.
+    """)
+
+
+@app.cell
+def _(discreto, inferencia, pd, rede_hc):
+    modelo_hc = inferencia.ajustar_parametros(
+        rede_hc, discreto, metodo="bayesiano", prior="BDeu", tamanho_amostra_equivalente=10
+    )
+    modelo_hc_mle = inferencia.ajustar_parametros(rede_hc, discreto, metodo="mle")
+
+    _res_bay = inferencia.resumo_cpts(modelo_hc)
+    _res_mle = inferencia.resumo_cpts(modelo_hc_mle)
+    tabela_estimacao = pd.DataFrame(
+        [
+            {
+                "estimador": "Máxima verossimilhança (MLE)",
+                "parametros": int(_res_mle["parametros"].sum()),
+                "zeros": int(_res_mle["zeros"].sum()),
+                "variaveis_com_zero": int((_res_mle["zeros"] > 0).sum()),
+                "min_prob": float(_res_mle["min_prob"].min()),
+            },
+            {
+                "estimador": "Bayesiano (BDeu, Neq=10)",
+                "parametros": int(_res_bay["parametros"].sum()),
+                "zeros": int(_res_bay["zeros"].sum()),
+                "variaveis_com_zero": int((_res_bay["zeros"] > 0).sum()),
+                "min_prob": float(_res_bay["min_prob"].min()),
+            },
+        ]
+    )
+    tabela_estimacao
+    return modelo_hc, modelo_hc_mle, tabela_estimacao
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### Pergunta de interesse: vida social, álcool e nota final
+
+    Verificamos primeiro se há algum caminho ativo entre `{goout, freetime,
+    Dalc, Walc}` e `G3` na estrutura aprendida. Em seguida, comparamos a
+    inferência na rede com as frequências empíricas nos dados para entender
+    por que os algoritmos não incluíram essas ligações no grafo.
+    """)
+
+
+@app.cell(hide_code=True)
+def _(discreto, inferencia, mo, rede_hc, rede_pc):
+    _sep_hc = inferencia.sao_d_separados(rede_hc, "G3", ["goout", "freetime", "Dalc", "Walc"])
+    _sep_pc = inferencia.sao_d_separados(rede_pc, "G3", ["goout", "freetime", "Dalc", "Walc"])
+    tabela_empirica_goout = inferencia.distribuicao_empirica(discreto, "G3", "goout")
+    tabela_empirica_walc = inferencia.distribuicao_empirica(discreto, "G3", "Walc")
+
+    mo.vstack(
+        [
+            mo.md(
+                f"d-separação estrutural `G3 _|_ {{goout, freetime, Dalc, Walc}}`: "
+                f"**Hill-Climbing = `{_sep_hc}`**, **PC = `{_sep_pc}`**."
+            ),
+            mo.ui.tabs(
+                {
+                    "Empírica P(G3 | goout)": tabela_empirica_goout.round(3),
+                    "Empírica P(G3 | Walc)": tabela_empirica_walc.round(3),
+                }
+            ),
+        ]
+    )
+    return tabela_empirica_goout, tabela_empirica_walc
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### Consultas de inferência exata sobre `G3`
+
+    Usando eliminação de variáveis sobre o modelo bayesiano (`modelo_hc`),
+    avaliamos como $P(G3 \mid E)$ responde a: (i) evidências de vida social e
+    álcool (invariantes pela d-separação); (ii) evidências diretas do cobertor
+    de Markov (`school`, `higher`, `failures`, `schoolsup`); (iii) evidência
+    indireta (`Medu = 4`) antes e depois de bloquear o caminho com `school`; e
+    (iv) perfis combinados protetor e de risco.
+    """)
+
+
+@app.cell
+def _(grafico, inferencia, modelo_hc):
+    _cenarios_g3 = {
+        "Marginal (sem evidência)": {},
+        "goout = 5, Dalc = 5, Walc = 5": {"goout": 5, "Dalc": 5, "Walc": 5},
+        "Medu = 4 (indireto via school)": {"Medu": 4},
+        "school = GP": {"school": "GP"},
+        "Medu = 4, school = GP (bloqueado)": {"Medu": 4, "school": "GP"},
+        "school = MS": {"school": "MS"},
+        "schoolsup = yes": {"schoolsup": "yes"},
+        "higher = yes": {"higher": "yes"},
+        "higher = no": {"higher": "no"},
+        "failures = 0": {"failures": 0},
+        "failures = 1": {"failures": 1},
+        "Perfil protetor (GP, higher=yes, failures=0)": {
+            "school": "GP",
+            "higher": "yes",
+            "failures": 0,
+        },
+        "Perfil de risco (MS, higher=no, failures=1)": {
+            "school": "MS",
+            "higher": "no",
+            "failures": 1,
+        },
+    }
+    tabela_inferencia_g3 = inferencia.consultar_cenarios(modelo_hc, "G3", _cenarios_g3)
+    figura_inferencia_g3 = grafico.figura_barras_probabilidades(
+        tabela_inferencia_g3,
+        "cenario",
+        ("baixo", "medio", "alto"),
+        "Distribuição posterior P(G3 | evidência) na rede Hill-Climbing (BDeu)",
+    )
+    figura_inferencia_g3
+    return figura_inferencia_g3, tabela_inferencia_g3
+
+
+@app.cell
+def _(tabela_inferencia_g3):
+    tabela_inferencia_g3.round(3)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### Inferência diagnóstica e intercausal
+
+    Também exploramos consultas na direção reversa (dado o desempenho `G3`,
+    como se atualizam `school`, `higher` e `failures`) e o efeito de
+    *explaining away* no colisor `school -> address <- internet`.
+    """)
+
+
+@app.cell
+def _(inferencia, modelo_hc, pd):
+    _p_school = inferencia.consultar_cenarios(
+        modelo_hc,
+        "school",
+        {
+            "Marginal": {},
+            "G3 = baixo": {"G3": "baixo"},
+            "G3 = alto": {"G3": "alto"},
+            "address = R": {"address": "R"},
+            "address = R, internet = no": {"address": "R", "internet": "no"},
+            "address = R, internet = yes": {"address": "R", "internet": "yes"},
+        },
+    )
+    _p_higher = inferencia.consultar_cenarios(
+        modelo_hc,
+        "higher",
+        {"Marginal": {}, "G3 = baixo": {"G3": "baixo"}, "G3 = alto": {"G3": "alto"}},
+    )
+    _p_failures = inferencia.consultar_cenarios(
+        modelo_hc,
+        "failures",
+        {"Marginal": {}, "G3 = baixo": {"G3": "baixo"}, "G3 = alto": {"G3": "alto"}},
+    )
+    tabela_inferencia_diagnostica = pd.DataFrame(
+        [
+            {
+                "consulta": "P(school = MS | E)",
+                "evidencia": _row["cenario"],
+                "probabilidade": float(_row["MS"]),
+            }
+            for _, _row in _p_school.iterrows()
+        ]
+        + [
+            {
+                "consulta": "P(higher = yes | E)",
+                "evidencia": _row["cenario"],
+                "probabilidade": float(_row["yes"]),
+            }
+            for _, _row in _p_higher.iterrows()
+        ]
+        + [
+            {
+                "consulta": "P(failures = 0 | E)",
+                "evidencia": _row["cenario"],
+                "probabilidade": float(_row[0]),
+            }
+            for _, _row in _p_failures.iterrows()
+        ]
+    )
+    tabela_inferencia_diagnostica.round(3)
+    return (tabela_inferencia_diagnostica,)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
     ## Exportação para o relatório
 
     As tabelas (linhas LaTeX, `tab-*.tex`) e figuras (`*.png`) incluídas no
@@ -617,17 +824,25 @@ def _(
     figura_discretizacao,
     figura_elicitada,
     figura_hc,
+    figura_inferencia_g3,
     figura_pc,
     mo,
     relatorio,
     tabela_cobertores,
     tabela_comparacao,
     tabela_discretizacao,
+    tabela_empirica_walc,
+    tabela_estimacao,
+    tabela_inferencia_diagnostica,
+    tabela_inferencia_g3,
     tabela_scores,
     tabela_variaveis,
 ):
     def _pct(x):
         return f"{100 * x:.0f}\\%"
+
+    def _pct1(x):
+        return f"{100 * x:.1f}\\%"
 
     def _sem_escape(x):
         return str(x)
@@ -638,6 +853,7 @@ def _(
         return _t.drop(columns=["u", "v"])
 
     _orientacoes = {c: _pct for c in ["frequencia", "u->v", "v->u", "u-v"]}
+    _faixas_g3 = {c: _pct1 for c in ["baixo", "medio", "alto"]}
     _arquivos = [
         relatorio.salvar_tabela(tabela_variaveis, RESULTADOS / "tab-variaveis.tex"),
         relatorio.salvar_tabela(
@@ -650,6 +866,22 @@ def _(
         ),
         relatorio.salvar_tabela(tabela_comparacao, RESULTADOS / "tab-comparacao.tex"),
         relatorio.salvar_tabela(tabela_cobertores, RESULTADOS / "tab-cobertores.tex"),
+        relatorio.salvar_tabela(
+            tabela_estimacao,
+            RESULTADOS / "tab-estimacao.tex",
+            {"min_prob": lambda x: f"{x:.4f}"},
+        ),
+        relatorio.salvar_tabela(
+            tabela_empirica_walc, RESULTADOS / "tab-empirica-walc.tex", _faixas_g3
+        ),
+        relatorio.salvar_tabela(
+            tabela_inferencia_g3, RESULTADOS / "tab-inferencia-g3.tex", _faixas_g3
+        ),
+        relatorio.salvar_tabela(
+            tabela_inferencia_diagnostica,
+            RESULTADOS / "tab-inferencia-diagnostica.tex",
+            {"probabilidade": _pct1},
+        ),
         relatorio.salvar_tabela(
             _estabilidade(estabilidade_hc), RESULTADOS / "tab-estabilidade-hc.tex", _orientacoes
         ),
@@ -667,6 +899,7 @@ def _(
             figura_comparacao_elicitada_pc, RESULTADOS / "comparacao-elicitada-pc.png"
         ),
         relatorio.salvar_figura(figura_comparacao_hc_pc, RESULTADOS / "comparacao-hc-pc.png"),
+        relatorio.salvar_figura(figura_inferencia_g3, RESULTADOS / "inferencia-g3.png"),
     ]
     mo.md("\n".join(f"- `{a.relative_to(RESULTADOS.parent.parent)}`" for a in _arquivos))
 

@@ -1,10 +1,11 @@
 """Desenho de redes com posições fixas, para que figuras diferentes sejam comparáveis."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 import matplotlib.pyplot as plt
 import networkx as nx
 import numpy as np
+import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
@@ -145,4 +146,50 @@ def figura_comparacao(
     ]
     fig.legend(handles=legenda, loc="lower center", ncol=len(legenda), frameon=False)
     fig.tight_layout(rect=(0, 0.05, 1, 1))
+    return fig
+
+
+def figura_barras_probabilidades(
+    tabela: pd.DataFrame,
+    coluna_rotulo: str,
+    colunas_estados: Sequence[str],
+    titulo: str,
+    cores: Sequence[str] = ("#c45b52", "#d9a74a", "#4e8a64"),
+) -> Figure:
+    """Barras empilhadas horizontais de distribuições de probabilidade por cenário."""
+    n = len(tabela)
+    fig, ax = plt.subplots(figsize=(9, max(3.2, 0.45 * n + 1.4)))
+    y = np.arange(n)
+    esquerda = np.zeros(n)
+    for estado, cor in zip(colunas_estados, cores, strict=True):
+        valores = tabela[estado].to_numpy(dtype=float)
+        ax.barh(y, valores, left=esquerda, color=cor, height=0.65, label=estado)
+        for i, v in enumerate(valores):
+            if v >= 0.08:
+                ax.text(
+                    esquerda[i] + v / 2,
+                    y[i],
+                    f"{100 * v:.0f}%",
+                    ha="center",
+                    va="center",
+                    color="white",
+                    fontsize=8,
+                    fontweight="bold",
+                )
+        esquerda = esquerda + valores
+    ax.set_yticks(y)
+    ax.set_yticklabels(tabela[coluna_rotulo])
+    ax.invert_yaxis()
+    ax.set_xlim(0, 1)
+    ax.set_xlabel("Probabilidade")
+    ax.set_title(titulo)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.legend(
+        loc="lower center",
+        bbox_to_anchor=(0.5, -0.22),
+        ncol=len(colunas_estados),
+        frameon=False,
+    )
+    fig.tight_layout()
     return fig

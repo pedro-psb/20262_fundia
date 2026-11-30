@@ -4,9 +4,86 @@
 \section{Parâmetros e Inferência}
 \label{sec:inferencia}
 
-% Estimação das CPTs: máxima verossimilhança x estimação bayesiana com
-% prior (BDeu/Dirichlet); qual foi usada e por quê (células com poucas
-% amostras). Citar \cite{koller2009}.
+\subsection{Estimação de parâmetros}
+\label{subsec:estimacao}
 
-% Respostas às perguntas da Seção~\ref{subsec:perguntas} por inferência
-% exata (eliminação de variáveis), com diferentes evidências.
+% Estrutura adotada: Hill-Climbing (DAG completo, maior BIC).
+% Estimação das CPTs: máxima verossimilhança x estimação bayesiana com
+% prior BDeu (Neq = 10), Tabela~\ref{tab:estimacao}; justificar a escolha
+% do estimador bayesiano (elimina zeros em combinações raras sem distorcer
+% células frequentes). Citar \cite{koller2009}.
+
+\begin{table*}[t]
+	\centering
+	\caption{Comparação dos estimadores de parâmetros na rede Hill-Climbing.}
+	\label{tab:estimacao}
+	\begin{tabular}{lcccc}
+		\toprule
+		Estimador & Parâmetros livres & Zeros nas CPTs & Variáveis com zero & Menor prob. \\
+		\midrule
+		\linhasresultado{tab-estimacao}
+		\bottomrule
+	\end{tabular}
+\end{table*}
+
+\subsection{Inferência e resposta às perguntas de interesse}
+\label{subsec:consultas}
+
+% Inferência exata por eliminação de variáveis (\cite{koller2009}).
+% 1. Pergunta da Seção~\ref{subsec:perguntas}: d-separação estrutural de G3
+%    em relação a {goout, freetime, Dalc, Walc} tanto no HC quanto no PC;
+%    contrastar com a frequência empírica P_emp(G3 | Walc)
+%    (Tabela~\ref{tab:empirica-walc}).
+% 2. Evidências sobre o cobertor de Markov de G3, bloqueio por d-separação
+%    (Medu = 4 com e sem school = GP) e perfis combinados
+%    (Tabela~\ref{tab:inferencia-g3}, Figura~\ref{fig:inferencia-g3}).
+% 3. Inferência diagnóstica (a partir de G3) e intercausal no colisor
+%    school -> address <- internet (Tabela~\ref{tab:inferencia-diagnostica}).
+
+\begin{table}[H]
+	\centering
+	\caption{Distribuição empírica $P_{\text{emp}}(G3 \mid \text{Walc})$ nos dados.}
+	\label{tab:empirica-walc}
+	\begin{tabular}{ccccc}
+		\toprule
+		\texttt{Walc} & $n$ & baixo & médio & alto \\
+		\midrule
+		\linhasresultado{tab-empirica-walc}
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+	\centering
+	\figuraresultado[\textwidth]{inferencia-g3.png}{Distribuição posterior de G3 sob diferentes evidências.}
+	\caption{Distribuição posterior $P(G3 \mid E)$ obtida por eliminação de variáveis na rede Hill-Climbing (BDeu).}
+	\label{fig:inferencia-g3}
+\end{figure*}
+
+\begin{table*}[t]
+	\centering
+	\caption{Inferência exata $P(G3 \mid E)$ para diferentes cenários de evidência.}
+	\label{tab:inferencia-g3}
+	\footnotesize
+	\begin{tabular}{lccc}
+		\toprule
+		Cenário de evidência ($E$) & baixo & médio & alto \\
+		\midrule
+		\linhasresultado{tab-inferencia-g3}
+		\bottomrule
+	\end{tabular}
+\end{table*}
+
+\begin{table}[H]
+	\centering
+	\caption{Consultas diagnósticas e intercausal na rede Hill-Climbing (BDeu).}
+	\label{tab:inferencia-diagnostica}
+	\footnotesize
+	\begin{tabular}{llc}
+		\toprule
+		Consulta & Evidência ($E$) & Prob. \\
+		\midrule
+		\linhasresultado{tab-inferencia-diagnostica}
+		\bottomrule
+	\end{tabular}
+\end{table}
