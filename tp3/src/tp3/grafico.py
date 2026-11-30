@@ -193,3 +193,37 @@ def figura_barras_probabilidades(
     )
     fig.tight_layout()
     return fig
+
+
+def figura_sensibilidade(
+    tabela: pd.DataFrame,
+    titulo: str,
+    coluna_delta: str = "delta_ablacao",
+) -> Figure:
+    """Gráfico divergente do impacto (em pontos percentuais) de cada evidência na predição."""
+    n = len(tabela)
+    fig, ax = plt.subplots(figsize=(8.5, max(3.0, 0.42 * n + 1.2)))
+    rotulos = [f"{r['variavel']} = {r['valor']}" for _, r in tabela.iterrows()]
+    valores = 100.0 * tabela[coluna_delta].to_numpy(dtype=float)
+    cores = ["#c45b52" if v > 0 else "#4e8a64" if v < 0 else "#999999" for v in valores]
+    y = np.arange(n)
+
+    ax.barh(y, valores, color=cores, height=0.62)
+    ax.axvline(0.0, color="#333333", lw=1.0)
+    limite = max(float(np.max(np.abs(valores))) * 1.22, 10.0)
+    ax.set_xlim(-limite, limite)
+    for i, v in enumerate(valores):
+        desloc = limite * 0.02
+        alinhamento = "left" if v >= 0 else "right"
+        x = v + desloc if v >= 0 else v - desloc
+        ax.text(x, y[i], f"{v:+.1f} p.p.", va="center", ha=alinhamento, fontsize=8.5)
+
+    ax.set_yticks(y)
+    ax.set_yticklabels(rotulos)
+    ax.invert_yaxis()
+    ax.set_xlabel("Variação em P(G3 = baixo) pela presença da evidência (p.p.)")
+    ax.set_title(titulo)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    fig.tight_layout()
+    return fig

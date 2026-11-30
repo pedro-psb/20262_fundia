@@ -10,9 +10,20 @@ def _():
     import matplotlib.pyplot as plt
     import pandas as pd
 
-    from tp3 import dados, elicitacao, estrutura, grafico, inferencia, relatorio
+    from tp3 import dados, elicitacao, estrutura, explicabilidade, grafico, inferencia, relatorio
 
-    return dados, elicitacao, estrutura, grafico, inferencia, mo, pd, plt, relatorio
+    return (
+        dados,
+        elicitacao,
+        estrutura,
+        explicabilidade,
+        grafico,
+        inferencia,
+        mo,
+        pd,
+        plt,
+        relatorio,
+    )
 
 
 @app.cell(hide_code=True)
@@ -26,7 +37,8 @@ def _(mo):
     2. **Pré-processamento**: valores faltantes, discretização e codificação;
     3. **Estrutura elicitada**: hipóteses de dependência para uma rede parcial;
     4. **Aprendizado de estrutura**: Hill-Climbing e PC, comparação e estabilidade;
-    5. **Parâmetros e inferência**: estimação das CPTs e consultas sob diferentes evidências.
+    5. **Parâmetros e inferência**: estimação das CPTs e consultas sob diferentes evidências;
+    6. **Explicação de uma predição**: cobertor de Markov, caminhos, sensibilidade e contrafactuais.
 
     Tabelas e figuras usadas no relatório são gravadas em `docs/results/`.
     """)
@@ -806,6 +818,110 @@ def _(inferencia, modelo_hc, pd):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    ## 6. Explicação de uma predição
+
+    Selecionamos um caso real da base — o **aluno #164** (nota final original
+    10/20, faixa `G3 = baixo`) — porque seu perfil combina fatores em direções
+    opostas dentro do cobertor de Markov (`failures = 1`, `school = GP`,
+    `higher = yes`, `schoolsup = no`) além de hábitos extremos fora do cobertor
+    (`Walc = 5`, `goout = 4`, `studytime = 1`).
+    """)
+
+
+@app.cell
+def _(discreto, explicabilidade, grafico, inferencia, modelo_hc, rede_hc):
+    _idx_aluno = 164
+    _linha = discreto.loc[_idx_aluno]
+    evidencia_caso = {col: _linha[col] for col in discreto.columns if col != "G3"}
+    _vars_foco = [
+        "failures",
+        "school",
+        "higher",
+        "schoolsup",
+        "Medu",
+        "address",
+        "reason",
+        "Walc",
+        "goout",
+        "studytime",
+    ]
+
+    suficiencia_caso = explicabilidade.verificar_suficiencia_cobertor(
+        rede_hc, modelo_hc, "G3", evidencia_caso
+    )
+    tabela_caminhos_caso = explicabilidade.classificar_caminhos(
+        rede_hc, "G3", evidencia_caso, variaveis=_vars_foco
+    )
+    tabela_sensibilidade_caso = explicabilidade.sensibilidade_ablacao(
+        modelo_hc, "G3", "baixo", evidencia_caso, variaveis=_vars_foco
+    )
+    tabela_contrafactuais_caso = explicabilidade.contrafactuais(
+        modelo_hc,
+        "G3",
+        "baixo",
+        evidencia_caso,
+        alteracoes=[
+            ("failures: 1 -> 0", "failures", 0),
+            ("school: GP -> MS", "school", "MS"),
+            ("higher: yes -> no", "higher", "no"),
+            ("schoolsup: no -> yes", "schoolsup", "yes"),
+            ("Walc: 5 -> 1", "Walc", 1),
+        ],
+    )
+    explicacao_natural_caso = explicabilidade.explicar_em_linguagem_natural(
+        f"o aluno #{_idx_aluno}",
+        "G3",
+        "baixo",
+        inferencia.consultar(modelo_hc, "G3"),
+        suficiencia_caso["dist_completa"],
+        suficiencia_caso,
+        tabela_sensibilidade_caso,
+        tabela_caminhos_caso,
+        tabela_contrafactuais_caso,
+    )
+    figura_sensibilidade_caso = grafico.figura_sensibilidade(
+        tabela_sensibilidade_caso,
+        f"Sensibilidade por ablação — Aluno #{_idx_aluno} (P(G3 = baixo | E) = "
+        f"{100 * suficiencia_caso['dist_completa']['baixo']:.1f}%)",
+    )
+    return (
+        evidencia_caso,
+        explicacao_natural_caso,
+        figura_sensibilidade_caso,
+        suficiencia_caso,
+        tabela_caminhos_caso,
+        tabela_contrafactuais_caso,
+        tabela_sensibilidade_caso,
+    )
+
+
+@app.cell(hide_code=True)
+def _(
+    explicacao_natural_caso,
+    figura_sensibilidade_caso,
+    mo,
+    tabela_caminhos_caso,
+    tabela_contrafactuais_caso,
+    tabela_sensibilidade_caso,
+):
+    mo.vstack(
+        [
+            mo.callout(mo.md(explicacao_natural_caso), kind="info"),
+            figura_sensibilidade_caso,
+            mo.ui.tabs(
+                {
+                    "Sensibilidade (ablação)": tabela_sensibilidade_caso.round(4),
+                    "Caminhos e d-separação": tabela_caminhos_caso,
+                    "Contrafactuais vs. do()": tabela_contrafactuais_caso.round(4),
+                }
+            ),
+        ]
+    )
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
     ## Exportação para o relatório
 
     As tabelas (linhas LaTeX, `tab-*.tex`) e figuras (`*.png`) incluídas no
@@ -826,16 +942,20 @@ def _(
     figura_hc,
     figura_inferencia_g3,
     figura_pc,
+    figura_sensibilidade_caso,
     mo,
     relatorio,
+    tabela_caminhos_caso,
     tabela_cobertores,
     tabela_comparacao,
+    tabela_contrafactuais_caso,
     tabela_discretizacao,
     tabela_empirica_walc,
     tabela_estimacao,
     tabela_inferencia_diagnostica,
     tabela_inferencia_g3,
     tabela_scores,
+    tabela_sensibilidade_caso,
     tabela_variaveis,
 ):
     def _pct(x):
@@ -843,6 +963,9 @@ def _(
 
     def _pct1(x):
         return f"{100 * x:.1f}\\%"
+
+    def _pp1(x):
+        return f"{100 * x:+.1f} p.p."
 
     def _sem_escape(x):
         return str(x)
@@ -883,6 +1006,29 @@ def _(
             {"probabilidade": _pct1},
         ),
         relatorio.salvar_tabela(
+            tabela_sensibilidade_caso[
+                ["variavel", "valor", "prob_isolada", "delta_isolado", "prob_sem", "delta_ablacao"]
+            ],
+            RESULTADOS / "tab-sensibilidade-caso.tex",
+            {
+                "prob_isolada": _pct1,
+                "delta_isolado": _pp1,
+                "prob_sem": _pct1,
+                "delta_ablacao": _pp1,
+            },
+        ),
+        relatorio.salvar_tabela(tabela_caminhos_caso, RESULTADOS / "tab-caminhos-caso.tex"),
+        relatorio.salvar_tabela(
+            tabela_contrafactuais_caso,
+            RESULTADOS / "tab-contrafactuais-caso.tex",
+            {
+                "prob_obs": _pct1,
+                "delta_obs": _pp1,
+                "prob_do": _pct1,
+                "delta_do": _pp1,
+            },
+        ),
+        relatorio.salvar_tabela(
             _estabilidade(estabilidade_hc), RESULTADOS / "tab-estabilidade-hc.tex", _orientacoes
         ),
         relatorio.salvar_tabela(
@@ -900,6 +1046,9 @@ def _(
         ),
         relatorio.salvar_figura(figura_comparacao_hc_pc, RESULTADOS / "comparacao-hc-pc.png"),
         relatorio.salvar_figura(figura_inferencia_g3, RESULTADOS / "inferencia-g3.png"),
+        relatorio.salvar_figura(
+            figura_sensibilidade_caso, RESULTADOS / "sensibilidade-caso.png"
+        ),
     ]
     mo.md("\n".join(f"- `{a.relative_to(RESULTADOS.parent.parent)}`" for a in _arquivos))
 

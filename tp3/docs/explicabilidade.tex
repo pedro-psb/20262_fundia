@@ -4,6 +4,70 @@
 \section{Explicação de uma Predição}
 \label{sec:explicabilidade}
 
-% Predição escolhida e explicação usando propriedades da rede: análise de
-% sensibilidade, caminhos de influência, intervenções (contrafactuais),
-% cobertor de Markov, explicação em linguagem natural.
+% Caso-estudo: aluno #164 da base (nota real 10/20, G3 = baixo), com sinais
+% conflitantes no cobertor de Markov (failures = 1, school = GP, higher = yes,
+% schoolsup = no) e valores extremos fora do cobertor (Walc = 5, goout = 4,
+% studytime = 1).
+% 1. Suficiência do cobertor de Markov: P(G3 | E_completo) == P(G3 | E_MB),
+%    TVD = 0.0000.
+% 2. Análise de sensibilidade por ablação (Tabela~\ref{tab:sensibilidade-caso},
+%    Figura~\ref{fig:sensibilidade-caso}): contrastar efeito isolado vs.
+%    ablação leave-one-out.
+% 3. Caminhos de influência e d-separação (Tabela~\ref{tab:caminhos-caso}):
+%    distinguir variáveis bloqueadas por school (Medu, address, reason) de
+%    variáveis desconexas (Walc, goout, studytime).
+% 4. Contrafactuais observacionais vs. intervenções do()
+%    (Tabela~\ref{tab:contrafactuais-caso}): discutir o impacto de alterar
+%    failures/school/higher e por que do(failures) e do(higher) diferem da
+%    condição observacional devido à orientação por equivalência de Markov
+%    no DAG aprendido.
+% 5. Explicação em linguagem natural sintetizando os achados.
+
+\begin{figure*}[t]
+	\centering
+	\figuraresultado[\textwidth]{sensibilidade-caso.png}{Sensibilidade por ablação para o aluno \#164.}
+	\caption{Impacto de cada evidência (ablação \textit{leave-one-out}) sobre $P(G3 = \text{baixo} \mid E)$ para o aluno \#164.}
+	\label{fig:sensibilidade-caso}
+\end{figure*}
+
+\begin{table*}[t]
+	\centering
+	\caption{Análise de sensibilidade para o aluno \#164 (efeito isolado vs.\ ablação em $P(G3 = \text{baixo})$).}
+	\label{tab:sensibilidade-caso}
+	\footnotesize
+	\begin{tabular}{lccccc}
+		\toprule
+		Variável & Valor & $P(\text{baixo} \mid v)$ & $\Delta$ isolado & $P(\text{baixo} \mid E \setminus \{v\})$ & $\Delta$ ablação \\
+		\midrule
+		\linhasresultado{tab-sensibilidade-caso}
+		\bottomrule
+	\end{tabular}
+\end{table*}
+
+\begin{table}[H]
+	\centering
+	\caption{Classificação dos caminhos de influência até \texttt{G3} para o aluno \#164.}
+	\label{tab:caminhos-caso}
+	\footnotesize
+	\begin{tabular}{lllp{3.2cm}}
+		\toprule
+		Variável & Valor & Status & Caminho mais curto \\
+		\midrule
+		\linhasresultado{tab-caminhos-caso}
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{table*}[t]
+	\centering
+	\caption{Contrafactuais observacionais vs.\ intervenções causais (\texttt{do}) para o aluno \#164.}
+	\label{tab:contrafactuais-caso}
+	\footnotesize
+	\begin{tabular}{lccccc}
+		\toprule
+		Alteração & $P_{\text{obs}}(\text{baixo})$ & $\Delta_{\text{obs}}$ & Classe obs. & $P_{\text{do}}(\text{baixo})$ & $\Delta_{\text{do}}$ \\
+		\midrule
+		\linhasresultado{tab-contrafactuais-caso}
+		\bottomrule
+	\end{tabular}
+\end{table*}
