@@ -1,19 +1,11 @@
-% Tamanho sugerido: ~1/2 coluna
-
 \section{Introdução}
 \label{sec:introducao}
 
-% Parágrafo 1 -- redes bayesianas: DAG + CPTs, fatoração da conjunta
-% P(X_1, ..., X_n) = prod_i P(X_i | Pa(X_i)) (\label{eq:fatoracao}),
-% independências condicionais e raciocínio sob incerteza. Citar
-% \cite{koller2009} e \cite{poole2010}.
+Redes bayesianas são modelos probabilísticos formados por um grafo acíclico dirigido (DAG) e tabelas de probabilidade condicional (CPTs)~\cite{poole2010}. Cada nó representa uma variável aleatória, as setas indicam dependências diretas e a ausência de conexões expressa independências condicionais. Com isso, a distribuição conjunta de $n$ variáveis é fatorada como
+\begin{equation}
+	\label{eq:fatoracao}
+	P(X_1, \dots, X_n) = \prod_{i=1}^{n} P(X_i \mid \mathrm{Pa}(X_i)),
+\end{equation}
+em que $\mathrm{Pa}(X_i)$ é o conjunto de pais de $X_i$. Essa representação reduz o número de parâmetros do modelo e permite atualizar probabilidades a partir de evidências de forma transparente e interpretável.
 
-% Parágrafo 2 -- objetivo: percorrer o ciclo completo de modelagem sobre o
-% Student Performance (\cite{cortez2008}): definição do problema, estrutura elicitada, estrutura
-% aprendida, parâmetros, inferência e explicação de uma predição.
-
-% Parágrafo 3 -- organização do texto, referenciando:
-% Seção~\ref{sec:dados}, Seção~\ref{sec:elicitacao},
-% Seção~\ref{sec:estrutura}, Seção~\ref{sec:inferencia},
-% Seção~\ref{sec:explicabilidade} e Seção~\ref{sec:conclusao}.
-% Mencionar o notebook marimo anexo, que reproduz todas as tabelas e figuras.
+Neste trabalho, percorremos o ciclo completo de modelagem com redes bayesianas sobre a base \textit{Student Performance}~\cite{uci-student}: descrevemos o domínio e o pré-processamento (Seção~\ref{sec:dados}), propomos uma estrutura manual (Seção~\ref{sec:elicitacao}), aprendemos e comparamos redes a partir dos dados (Seção~\ref{sec:estrutura}), estimamos parâmetros e realizamos consultas de inferência (Seção~\ref{sec:inferencia}) e explicamos uma predição individual usando propriedades do grafo (Seção~\ref{sec:explicabilidade}). Todas as tabelas e figuras são reproduzidas pelo notebook marimo anexo.

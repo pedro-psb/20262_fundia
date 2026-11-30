@@ -46,6 +46,15 @@ def test_comparar_grafo_consigo_mesmo():
     assert c.shd == 0 and c.em_comum == 3
 
 
+def test_subgrafo_induzido_filtra_nos_e_arestas():
+    g = Grafo.de_arestas([("a", "b"), ("b", "c"), ("c", "d")], [("a", "d"), ("b", "d")])
+    sub = g.subgrafo(["a", "b", "d", "inexistente"])
+
+    assert sub.nos == {"a", "b", "d"}
+    assert sub.dirigidas == {("a", "b")}
+    assert sub.nao_dirigidas == {frozenset(("a", "d")), frozenset(("b", "d"))}
+
+
 def test_cobertor_de_markov_inclui_coparentes():
     g = Grafo.de_arestas([("p", "x"), ("x", "f"), ("o", "f"), ("f", "n")], [("x", "u")])
     assert cobertor_de_markov(g, "x") == {"p", "f", "o", "u"}

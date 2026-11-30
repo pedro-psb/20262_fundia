@@ -1,9 +1,65 @@
-% Enunciado: Tarefa 5
-% Tamanho sugerido: ~1 coluna
-
 \section{Explicação de uma Predição}
 \label{sec:explicabilidade}
 
-% Predição escolhida e explicação usando propriedades da rede: análise de
-% sensibilidade, caminhos de influência, intervenções (contrafactuais),
-% cobertor de Markov, explicação em linguagem natural.
+Para mostrar como uma rede bayesiana justifica uma decisão individual, analisamos o aluno \#164 da base, cuja nota final real foi 10/20 (\texttt{G3 = baixo}). Escolhemos esse caso por reunir sinais em direções opostas: dentro do cobertor de Markov de \texttt{G3}, ele tem uma reprovação anterior (\texttt{failures = 1}), mas estuda na escola de melhor desempenho médio (\texttt{school = GP}), pretende cursar ensino superior (\texttt{higher = yes}) e não recebe apoio escolar extra (\texttt{schoolsup = no}). Fora do cobertor, apresenta hábitos que intuitivamente pareceriam explicar a nota baixa, como consumo máximo de álcool no fim de semana (\texttt{Walc = 5}), muitas saídas (\texttt{goout = 4}) e pouco tempo de estudo (\texttt{studytime = 1}). Com todas as 30 variáveis observadas como evidência, o modelo acerta a faixa real e prevê \texttt{G3 = baixo} com 60,9\% (contra 30,4\% na distribuição marginal, 34,0\% para médio e 5,1\% para alto).
+
+O primeiro passo da explicação usa a propriedade do cobertor de Markov. Como o cobertor de \texttt{G3} separa essa variável do restante do grafo, repetimos a consulta fornecendo apenas as 4 variáveis vizinhas (\texttt{failures}, \texttt{school}, \texttt{higher} e \texttt{schoolsup}). O resultado é idêntico ao obtido com todas as 30 variáveis, com distância de variação total igual a $0{,}0000$. Na prática, isso significa que toda a justificativa da predição está concentrada nesses quatro atributos, e os outros 26 não trazem informação nova quando o cobertor completo é conhecido.
+
+Para quantificar o peso de cada variável, fizemos uma análise de sensibilidade por ablação (\textit{leave-one-out}), removendo uma evidência por vez do perfil completo e comparando com o efeito isolado de cada atributo a partir da marginal (Tabela~\ref{tab:sensibilidade-caso} e Figura~\ref{fig:sensibilidade-caso}). A predição surge de uma disputa desigual: \texttt{failures = 1} é o fator dominante, elevando $P(G3 = \text{baixo})$ em $+44{,}9$~p.p.\ (sem saber da reprovação, a chance de nota baixa cairia para apenas 16,0\%). Em sentido contrário, \texttt{school = GP} ($-11{,}3$~p.p.) e \texttt{higher = yes} ($-5{,}7$~p.p.) reduzem o risco, mas não bastam para compensar o peso da reprovação, enquanto \texttt{schoolsup = no} tem efeito quase nulo ($+0{,}5$~p.p.).
+
+A Tabela~\ref{tab:caminhos-caso} usa a topologia da rede para separar dois motivos diferentes pelos quais as variáveis externas zeram na ablação. Variáveis como \texttt{address = U}, \texttt{reason = course} e \texttt{Medu = 2} chegam a alterar $P(G3)$ quando observadas sozinhas (por exemplo, $-3{,}1$~p.p.\ para \texttt{address = U} e $+1{,}9$~p.p.\ para \texttt{reason = course}), pois possuem caminhos até \texttt{G3} passando por \texttt{school}. Contudo, assim que \texttt{school = GP} entra na evidência, esses caminhos ficam bloqueados por d-separação e o impacto cai para zero. Já \texttt{Walc = 5}, \texttt{goout = 4} e \texttt{studytime = 1} pertencem a componentes desconexas de \texttt{G3} no grafo aprendido; por isso, mesmo com valores extremos, não influenciam a predição nem isoladamente nem em conjunto.
+
+Por fim, a Tabela~\ref{tab:contrafactuais-caso} compara contrafactuais observacionais (alterar um valor no perfil do aluno mantendo o restante fixo) com intervenções causais (\texttt{do}, obtidas cortando as arestas entrantes no nó alterado). No plano observacional, a única mudança de uma única variável capaz de reverter a classe prevista de \texttt{baixo} para \texttt{medio} é zerar as reprovações (\texttt{failures: 1 -> 0}), o que derruba $P(G3 = \text{baixo})$ em $-50{,}4$~p.p., para 10,5\%. Em sentido oposto, trocar \texttt{school} para \texttt{MS} ou \texttt{higher} para \texttt{no} agravaria o risco para 85,5\% e 89,8\%, enquanto reduzir \texttt{Walc} de 5 para 1 mantém a predição inalterada (60,9\%).
+
+Comparar as colunas observacional e \texttt{do} evidencia um cuidado importante ao interpretar redes aprendidas de dados. Para \texttt{school}, que é pai de \texttt{G3} no grafo, a intervenção \texttt{do(school = MS)} produz o mesmo resultado da consulta observacional (85,5\%), pois a aresta \texttt{school}~$\to$~\texttt{G3} é preservada. Já para \texttt{failures} e \texttt{higher}, como o Hill-Climbing orientou \texttt{G3}~$\to$~\texttt{failures} e \texttt{G3}~$\to$~\texttt{higher} por equivalência de Markov, cortar suas arestas entrantes em \texttt{do(failures = 0)} ou \texttt{do(higher = no)} desconecta esses nós de \texttt{G3}, reproduzindo apenas o efeito de omitir a evidência (16,0\% e 66,6\%). Isso mostra que simulações de intervenção só têm validade causal quando as direções do DAG refletem causalidade real, e não apenas equivalência estatística.
+
+Sintetizando em linguagem natural: \emph{a rede prevê nota baixa (60,9\%) para o aluno \#164 sobretudo pelo histórico de uma reprovação ($+44{,}9$~p.p.), que supera os fatores protetores \texttt{school = GP} ($-11{,}3$~p.p.) e \texttt{higher = yes} ($-5{,}7$~p.p.); \texttt{address}, \texttt{reason} e \texttt{Medu} ficam bloqueadas ao observar a escola, e o alto consumo de álcool não participa da decisão por estar desconectado de \texttt{G3}.}
+
+\begin{figure*}[t]
+	\centering
+	\figuraresultado[0.68\textwidth]{sensibilidade-caso.png}{Sensibilidade por ablação para o aluno \#164.}
+	\caption{Impacto de cada evidência (ablação \textit{leave-one-out}) sobre $P(G3 = \text{baixo} \mid E)$ para o aluno \#164.}
+	\label{fig:sensibilidade-caso}
+\end{figure*}
+
+\begin{table*}[t]
+	\centering
+	\caption{Análise de sensibilidade para o aluno \#164 (efeito isolado vs.\ ablação em $P(G3 = \text{baixo})$).}
+	\label{tab:sensibilidade-caso}
+	\footnotesize
+	\begin{tabular}{lccccc}
+		\toprule
+		Variável & Valor & $P(\text{baixo} \mid v)$ & $\Delta$ isolado & $P(\text{baixo} \mid E \setminus \{v\})$ & $\Delta$ ablação \\
+		\midrule
+		\linhasresultado{tab-sensibilidade-caso}
+		\bottomrule
+	\end{tabular}
+\end{table*}
+
+\begin{table}[H]
+	\centering
+	\caption{Classificação dos caminhos de influência até \texttt{G3} para o aluno \#164.}
+	\label{tab:caminhos-caso}
+	\footnotesize
+	\begin{tabular}{lllp{2.7cm}}
+		\toprule
+		Variável & Valor & Status & Caminho mais curto \\
+		\midrule
+		\linhasresultado{tab-caminhos-caso}
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{table*}[t]
+	\centering
+	\caption{Contrafactuais observacionais vs.\ intervenções causais (\texttt{do}) para o aluno \#164.}
+	\label{tab:contrafactuais-caso}
+	\footnotesize
+	\begin{tabular}{lccccc}
+		\toprule
+		Alteração & $P_{\text{obs}}(\text{baixo})$ & $\Delta_{\text{obs}}$ & Classe obs. & $P_{\text{do}}(\text{baixo})$ & $\Delta_{\text{do}}$ \\
+		\midrule
+		\linhasresultado{tab-contrafactuais-caso}
+		\bottomrule
+	\end{tabular}
+\end{table*}

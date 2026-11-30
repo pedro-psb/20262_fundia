@@ -10,9 +10,20 @@ def _():
     import matplotlib.pyplot as plt
     import pandas as pd
 
-    from tp3 import dados, estrutura, grafico, relatorio
+    from tp3 import dados, elicitacao, estrutura, explicabilidade, grafico, inferencia, relatorio
 
-    return dados, estrutura, grafico, mo, pd, plt, relatorio
+    return (
+        dados,
+        elicitacao,
+        estrutura,
+        explicabilidade,
+        grafico,
+        inferencia,
+        mo,
+        pd,
+        plt,
+        relatorio,
+    )
 
 
 @app.cell(hide_code=True)
@@ -24,7 +35,10 @@ def _(mo):
 
     1. **Domínio e dados**: origem do conjunto, tipos e grupos de variáveis;
     2. **Pré-processamento**: valores faltantes, discretização e codificação;
-    3. **Aprendizado de estrutura**: Hill-Climbing e PC, comparação e estabilidade.
+    3. **Estrutura elicitada**: hipóteses de dependência para uma rede parcial;
+    4. **Aprendizado de estrutura**: Hill-Climbing e PC, comparação e estabilidade;
+    5. **Parâmetros e inferência**: estimação das CPTs e consultas sob diferentes evidências;
+    6. **Explicação de uma predição**: cobertor de Markov, caminhos, sensibilidade e contrafactuais.
 
     Tabelas e figuras usadas no relatório são gravadas em `docs/results/`.
     """)
@@ -286,7 +300,55 @@ def _(discreto, mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    ## 3. Aprendizado de estrutura
+    ## 3. Estrutura elicitada
+
+    A rede parcial representa hipóteses de dependência definidas
+    independentemente dos resultados do aprendizado estrutural. Uma
+    interpretação causal exigiria evidências adicionais.
+
+    Para comparar a rede elicitada com uma estrutura aprendida, considere
+    somente pares entre as dez variáveis da elicitação. Distinga as arestas
+    esperadas recuperadas na mesma direção, as recuperadas na direção
+    oposta, as recuperadas sem orientação, as esperadas ausentes e as
+    adicionais encontradas pelo algoritmo. A ausência de uma aresta na
+    elicitação parcial é insuficiente para inferir uma hipótese de independência.
+    """)
+
+
+@app.cell(hide_code=True)
+def exibir_rede_elicitada(elicitacao, grafico, mo):
+    rede_elicitada = elicitacao.rede_elicitada()
+    posicoes_elicitada = {
+        "goout": (-2.0, 0.0),
+        "studytime": (0.0, 0.0),
+        "absences": (2.2, 0.0),
+        "Dalc": (-0.35, 1.75),
+        "Walc": (-0.35, -1.75),
+        "freetime": (-1.05, 0.5),
+        "higher": (-0.75, -0.48),
+        "Medu": (-0.78, -0.94),
+        "G3": (1.12, -0.53),
+        "failures": (0.52, -0.94),
+    }
+    figura_elicitada = grafico.figura_rede(
+        rede_elicitada, "Estrutura elicitada", posicoes_elicitada
+    )
+    mo.vstack(
+        [
+            mo.md(
+                f"{len(rede_elicitada.nos)} variáveis e "
+                f"{len(rede_elicitada.dirigidas)} arestas dirigidas."
+            ),
+            figura_elicitada,
+        ]
+    )
+    return figura_elicitada, posicoes_elicitada, rede_elicitada
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## 4. Aprendizado de estrutura
 
     A estrutura da rede (quais variáveis dependem diretamente de quais) é
     aprendida dos dados por dois algoritmos de famílias diferentes:
@@ -303,8 +365,8 @@ def _(mo):
       orientação (tracejadas), porque mais de uma direção explica os dados
       igualmente bem.
 
-    Os nós são coloridos pelo grupo da variável e ocupam as mesmas posições em
-    todas as figuras, para facilitar a comparação.
+    Os nós são coloridos pelo grupo da variável e ocupam as mesmas posições nas
+    figuras das redes aprendidas, para facilitar a comparação.
     """)
 
 
@@ -367,24 +429,120 @@ def _(mo):
     arestas exclusivas e as de orientação diferente: é o número de edições para
     transformar uma rede na outra. Na figura, as cores indicam essa
     classificação.
+
+    Como a estrutura elicitada cobre apenas 10 das 31 variáveis, a comparação
+    com Hill-Climbing e PC é feita sobre o **subgrafo induzido** por essas 10
+    variáveis em cada rede aprendida.
     """)
 
 
 @app.cell
-def _(estrutura, grafico, posicoes, rede_hc, rede_pc):
+def _(estrutura, grafico, posicoes, posicoes_elicitada, rede_elicitada, rede_hc, rede_pc):
+    rede_hc_elicitada = rede_hc.subgrafo(rede_elicitada.nos)
+    rede_pc_elicitada = rede_pc.subgrafo(rede_elicitada.nos)
+
+    comparacao_elicitada_hc = estrutura.comparar(rede_elicitada, rede_hc_elicitada)
+    comparacao_elicitada_pc = estrutura.comparar(rede_elicitada, rede_pc_elicitada)
     comparacao_hc_pc = estrutura.comparar(rede_hc, rede_pc)
+
+    figura_comparacao_elicitada_hc = grafico.figura_comparacao(
+        rede_elicitada,
+        rede_hc_elicitada,
+        "Estrutura elicitada",
+        "Hill-Climbing (subgrafo)",
+        comparacao_elicitada_hc,
+        posicoes_elicitada,
+    )
+    figura_comparacao_elicitada_pc = grafico.figura_comparacao(
+        rede_elicitada,
+        rede_pc_elicitada,
+        "Estrutura elicitada",
+        "PC (subgrafo)",
+        comparacao_elicitada_pc,
+        posicoes_elicitada,
+    )
     figura_comparacao_hc_pc = grafico.figura_comparacao(
         rede_hc, rede_pc, "Hill-Climbing (BIC)", "PC (qui-quadrado)", comparacao_hc_pc, posicoes
     )
-    figura_comparacao_hc_pc
-    return comparacao_hc_pc, figura_comparacao_hc_pc
+    return (
+        comparacao_elicitada_hc,
+        comparacao_elicitada_pc,
+        comparacao_hc_pc,
+        figura_comparacao_elicitada_hc,
+        figura_comparacao_elicitada_pc,
+        figura_comparacao_hc_pc,
+        rede_hc_elicitada,
+        rede_pc_elicitada,
+    )
 
 
 @app.cell
-def _(comparacao_hc_pc, pd):
-    tabela_comparacao = pd.DataFrame([{"par": "HC x PC", **comparacao_hc_pc.resumo()}])
+def _(
+    figura_comparacao_elicitada_hc,
+    figura_comparacao_elicitada_pc,
+    figura_comparacao_hc_pc,
+    mo,
+):
+    mo.ui.tabs(
+        {
+            "Elicitada x Hill-Climbing": figura_comparacao_elicitada_hc,
+            "Elicitada x PC": figura_comparacao_elicitada_pc,
+            "Hill-Climbing x PC": figura_comparacao_hc_pc,
+        }
+    )
+
+
+@app.cell
+def _(comparacao_elicitada_hc, comparacao_elicitada_pc, comparacao_hc_pc, pd):
+    tabela_comparacao = pd.DataFrame(
+        [
+            {"par": "Elicitada x HC (10 vars.)", **comparacao_elicitada_hc.resumo()},
+            {"par": "Elicitada x PC (10 vars.)", **comparacao_elicitada_pc.resumo()},
+            {"par": "HC x PC (31 vars.)", **comparacao_hc_pc.resumo()},
+        ]
+    )
     tabela_comparacao
     return (tabela_comparacao,)
+
+
+@app.cell(hide_code=True)
+def _(
+    comparacao_elicitada_hc,
+    comparacao_elicitada_pc,
+    mo,
+    rede_hc_elicitada,
+    rede_pc_elicitada,
+):
+    def _dirigidas(arestas):
+        return ", ".join(f"`{u} -> {v}`" for u, v in sorted(arestas)) or "--"
+
+    def _pares(pares, grafo=None):
+        itens = []
+        for par in sorted(tuple(sorted(p)) for p in pares):
+            u, v = par
+            if grafo is not None and (u, v) in grafo.dirigidas:
+                itens.append(f"`{u} -> {v}`")
+            elif grafo is not None and (v, u) in grafo.dirigidas:
+                itens.append(f"`{v} -> {u}`")
+            else:
+                itens.append(f"`{u} -- {v}`")
+        return ", ".join(itens) or "--"
+
+    def _bloco(titulo, comp, subgrafo):
+        return (
+            f"**{titulo}**\n\n"
+            f"- Mesma direção: {_dirigidas(comp.mesma_direcao)}\n"
+            f"- Direção oposta (orientação elicitada): {_dirigidas(comp.direcao_oposta)}\n"
+            f"- Sem orientação no algoritmo: {_pares(comp.sem_orientacao)}\n"
+            f"- Só na elicitada (ausentes no algoritmo): {_pares(comp.so_a)}\n"
+            f"- Adicionais no algoritmo: {_pares(comp.so_b, subgrafo)}"
+        )
+
+    mo.md(
+        _bloco("Elicitada x Hill-Climbing", comparacao_elicitada_hc, rede_hc_elicitada)
+        + "\n\n"
+        + _bloco("Elicitada x PC", comparacao_elicitada_pc, rede_pc_elicitada)
+    )
 
 
 @app.cell(hide_code=True)
@@ -454,6 +612,316 @@ def _(estabilidade_hc, estabilidade_pc, mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    ## 5. Parâmetros e inferência
+
+    Para parametrizar a rede e realizar inferência exata, adotamos a estrutura
+    aprendida pelo **Hill-Climbing (BIC)**, por já produzir um DAG completo e
+    atingir maior score BIC nos dados.
+
+    ### Estimação das CPTs
+
+    Comparamos a **estimação por máxima verossimilhança (MLE)** com a
+    **estimação bayesiana com prior BDeu** ($N_{\text{eq}} = 10$). Como algumas
+    variáveis têm níveis raros, o MLE gera probabilidades exatamente nulas para
+    combinações não observadas na amostra; o prior BDeu suaviza essas células
+    mantendo todas as distribuições estritamente positivas.
+    """)
+
+
+@app.cell
+def _(discreto, inferencia, pd, rede_hc):
+    modelo_hc = inferencia.ajustar_parametros(
+        rede_hc, discreto, metodo="bayesiano", prior="BDeu", tamanho_amostra_equivalente=10
+    )
+    modelo_hc_mle = inferencia.ajustar_parametros(rede_hc, discreto, metodo="mle")
+
+    _res_bay = inferencia.resumo_cpts(modelo_hc)
+    _res_mle = inferencia.resumo_cpts(modelo_hc_mle)
+    tabela_estimacao = pd.DataFrame(
+        [
+            {
+                "estimador": "Máxima verossimilhança (MLE)",
+                "parametros": int(_res_mle["parametros"].sum()),
+                "zeros": int(_res_mle["zeros"].sum()),
+                "variaveis_com_zero": int((_res_mle["zeros"] > 0).sum()),
+                "min_prob": float(_res_mle["min_prob"].min()),
+            },
+            {
+                "estimador": "Bayesiano (BDeu, Neq=10)",
+                "parametros": int(_res_bay["parametros"].sum()),
+                "zeros": int(_res_bay["zeros"].sum()),
+                "variaveis_com_zero": int((_res_bay["zeros"] > 0).sum()),
+                "min_prob": float(_res_bay["min_prob"].min()),
+            },
+        ]
+    )
+    tabela_estimacao
+    return modelo_hc, modelo_hc_mle, tabela_estimacao
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### Pergunta de interesse: vida social, álcool e nota final
+
+    Verificamos primeiro se há algum caminho ativo entre `{goout, freetime,
+    Dalc, Walc}` e `G3` na estrutura aprendida. Em seguida, comparamos a
+    inferência na rede com as frequências empíricas nos dados para entender
+    por que os algoritmos não incluíram essas ligações no grafo.
+    """)
+
+
+@app.cell(hide_code=True)
+def _(discreto, inferencia, mo, rede_hc, rede_pc):
+    _sep_hc = inferencia.sao_d_separados(rede_hc, "G3", ["goout", "freetime", "Dalc", "Walc"])
+    _sep_pc = inferencia.sao_d_separados(rede_pc, "G3", ["goout", "freetime", "Dalc", "Walc"])
+    tabela_empirica_goout = inferencia.distribuicao_empirica(discreto, "G3", "goout")
+    tabela_empirica_walc = inferencia.distribuicao_empirica(discreto, "G3", "Walc")
+
+    mo.vstack(
+        [
+            mo.md(
+                f"d-separação estrutural `G3 _|_ {{goout, freetime, Dalc, Walc}}`: "
+                f"**Hill-Climbing = `{_sep_hc}`**, **PC = `{_sep_pc}`**."
+            ),
+            mo.ui.tabs(
+                {
+                    "Empírica P(G3 | goout)": tabela_empirica_goout.round(3),
+                    "Empírica P(G3 | Walc)": tabela_empirica_walc.round(3),
+                }
+            ),
+        ]
+    )
+    return tabela_empirica_goout, tabela_empirica_walc
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### Consultas de inferência exata sobre `G3`
+
+    Usando eliminação de variáveis sobre o modelo bayesiano (`modelo_hc`),
+    avaliamos como $P(G3 \mid E)$ responde a: (i) evidências de vida social e
+    álcool (invariantes pela d-separação); (ii) evidências diretas do cobertor
+    de Markov (`school`, `higher`, `failures`, `schoolsup`); (iii) evidência
+    indireta (`Medu = 4`) antes e depois de bloquear o caminho com `school`; e
+    (iv) perfis combinados protetor e de risco.
+    """)
+
+
+@app.cell
+def _(grafico, inferencia, modelo_hc):
+    _cenarios_g3 = {
+        "Marginal (sem evidência)": {},
+        "goout = 5, Dalc = 5, Walc = 5": {"goout": 5, "Dalc": 5, "Walc": 5},
+        "Medu = 4 (indireto via school)": {"Medu": 4},
+        "school = GP": {"school": "GP"},
+        "Medu = 4, school = GP (bloqueado)": {"Medu": 4, "school": "GP"},
+        "school = MS": {"school": "MS"},
+        "schoolsup = yes": {"schoolsup": "yes"},
+        "higher = yes": {"higher": "yes"},
+        "higher = no": {"higher": "no"},
+        "failures = 0": {"failures": 0},
+        "failures = 1": {"failures": 1},
+        "Perfil protetor (GP, higher=yes, failures=0)": {
+            "school": "GP",
+            "higher": "yes",
+            "failures": 0,
+        },
+        "Perfil de risco (MS, higher=no, failures=1)": {
+            "school": "MS",
+            "higher": "no",
+            "failures": 1,
+        },
+    }
+    tabela_inferencia_g3 = inferencia.consultar_cenarios(modelo_hc, "G3", _cenarios_g3)
+    figura_inferencia_g3 = grafico.figura_barras_probabilidades(
+        tabela_inferencia_g3,
+        "cenario",
+        ("baixo", "medio", "alto"),
+        "Distribuição posterior P(G3 | evidência) na rede Hill-Climbing (BDeu)",
+    )
+    figura_inferencia_g3
+    return figura_inferencia_g3, tabela_inferencia_g3
+
+
+@app.cell
+def _(tabela_inferencia_g3):
+    tabela_inferencia_g3.round(3)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### Inferência diagnóstica e intercausal
+
+    Também exploramos consultas na direção reversa (dado o desempenho `G3`,
+    como se atualizam `school`, `higher` e `failures`) e o efeito de
+    *explaining away* no colisor `school -> address <- internet`.
+    """)
+
+
+@app.cell
+def _(inferencia, modelo_hc, pd):
+    _p_school = inferencia.consultar_cenarios(
+        modelo_hc,
+        "school",
+        {
+            "Marginal": {},
+            "G3 = baixo": {"G3": "baixo"},
+            "G3 = alto": {"G3": "alto"},
+            "address = R": {"address": "R"},
+            "address = R, internet = no": {"address": "R", "internet": "no"},
+            "address = R, internet = yes": {"address": "R", "internet": "yes"},
+        },
+    )
+    _p_higher = inferencia.consultar_cenarios(
+        modelo_hc,
+        "higher",
+        {"Marginal": {}, "G3 = baixo": {"G3": "baixo"}, "G3 = alto": {"G3": "alto"}},
+    )
+    _p_failures = inferencia.consultar_cenarios(
+        modelo_hc,
+        "failures",
+        {"Marginal": {}, "G3 = baixo": {"G3": "baixo"}, "G3 = alto": {"G3": "alto"}},
+    )
+    tabela_inferencia_diagnostica = pd.DataFrame(
+        [
+            {
+                "consulta": "P(school = MS | E)",
+                "evidencia": _row["cenario"],
+                "probabilidade": float(_row["MS"]),
+            }
+            for _, _row in _p_school.iterrows()
+        ]
+        + [
+            {
+                "consulta": "P(higher = yes | E)",
+                "evidencia": _row["cenario"],
+                "probabilidade": float(_row["yes"]),
+            }
+            for _, _row in _p_higher.iterrows()
+        ]
+        + [
+            {
+                "consulta": "P(failures = 0 | E)",
+                "evidencia": _row["cenario"],
+                "probabilidade": float(_row[0]),
+            }
+            for _, _row in _p_failures.iterrows()
+        ]
+    )
+    tabela_inferencia_diagnostica.round(3)
+    return (tabela_inferencia_diagnostica,)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## 6. Explicação de uma predição
+
+    Selecionamos um caso real da base — o **aluno #164** (nota final original
+    10/20, faixa `G3 = baixo`) — porque seu perfil combina fatores em direções
+    opostas dentro do cobertor de Markov (`failures = 1`, `school = GP`,
+    `higher = yes`, `schoolsup = no`) além de hábitos extremos fora do cobertor
+    (`Walc = 5`, `goout = 4`, `studytime = 1`).
+    """)
+
+
+@app.cell
+def _(discreto, explicabilidade, grafico, inferencia, modelo_hc, rede_hc):
+    _idx_aluno = 164
+    _linha = discreto.loc[_idx_aluno]
+    evidencia_caso = {col: _linha[col] for col in discreto.columns if col != "G3"}
+    _vars_foco = [
+        "failures",
+        "school",
+        "higher",
+        "schoolsup",
+        "Medu",
+        "address",
+        "reason",
+        "Walc",
+        "goout",
+        "studytime",
+    ]
+
+    suficiencia_caso = explicabilidade.verificar_suficiencia_cobertor(
+        rede_hc, modelo_hc, "G3", evidencia_caso
+    )
+    tabela_caminhos_caso = explicabilidade.classificar_caminhos(
+        rede_hc, "G3", evidencia_caso, variaveis=_vars_foco
+    )
+    tabela_sensibilidade_caso = explicabilidade.sensibilidade_ablacao(
+        modelo_hc, "G3", "baixo", evidencia_caso, variaveis=_vars_foco
+    )
+    tabela_contrafactuais_caso = explicabilidade.contrafactuais(
+        modelo_hc,
+        "G3",
+        "baixo",
+        evidencia_caso,
+        alteracoes=[
+            ("failures: 1 -> 0", "failures", 0),
+            ("school: GP -> MS", "school", "MS"),
+            ("higher: yes -> no", "higher", "no"),
+            ("schoolsup: no -> yes", "schoolsup", "yes"),
+            ("Walc: 5 -> 1", "Walc", 1),
+        ],
+    )
+    explicacao_natural_caso = explicabilidade.explicar_em_linguagem_natural(
+        f"o aluno #{_idx_aluno}",
+        "G3",
+        "baixo",
+        inferencia.consultar(modelo_hc, "G3"),
+        suficiencia_caso["dist_completa"],
+        suficiencia_caso,
+        tabela_sensibilidade_caso,
+        tabela_caminhos_caso,
+        tabela_contrafactuais_caso,
+    )
+    figura_sensibilidade_caso = grafico.figura_sensibilidade(
+        tabela_sensibilidade_caso,
+        f"Sensibilidade por ablação — Aluno #{_idx_aluno} (P(G3 = baixo | E) = "
+        f"{100 * suficiencia_caso['dist_completa']['baixo']:.1f}%)",
+    )
+    return (
+        evidencia_caso,
+        explicacao_natural_caso,
+        figura_sensibilidade_caso,
+        suficiencia_caso,
+        tabela_caminhos_caso,
+        tabela_contrafactuais_caso,
+        tabela_sensibilidade_caso,
+    )
+
+
+@app.cell(hide_code=True)
+def _(
+    explicacao_natural_caso,
+    figura_sensibilidade_caso,
+    mo,
+    tabela_caminhos_caso,
+    tabela_contrafactuais_caso,
+    tabela_sensibilidade_caso,
+):
+    mo.vstack(
+        [
+            mo.callout(mo.md(explicacao_natural_caso), kind="info"),
+            figura_sensibilidade_caso,
+            mo.ui.tabs(
+                {
+                    "Sensibilidade (ablação)": tabela_sensibilidade_caso.round(4),
+                    "Caminhos e d-separação": tabela_caminhos_caso,
+                    "Contrafactuais vs. do()": tabela_contrafactuais_caso.round(4),
+                }
+            ),
+        ]
+    )
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
     ## Exportação para o relatório
 
     As tabelas (linhas LaTeX, `tab-*.tex`) e figuras (`*.png`) incluídas no
@@ -466,20 +934,38 @@ def _(
     RESULTADOS,
     estabilidade_hc,
     estabilidade_pc,
+    figura_comparacao_elicitada_hc,
+    figura_comparacao_elicitada_pc,
     figura_comparacao_hc_pc,
     figura_discretizacao,
+    figura_elicitada,
     figura_hc,
+    figura_inferencia_g3,
     figura_pc,
+    figura_sensibilidade_caso,
     mo,
     relatorio,
+    tabela_caminhos_caso,
     tabela_cobertores,
     tabela_comparacao,
+    tabela_contrafactuais_caso,
     tabela_discretizacao,
+    tabela_empirica_walc,
+    tabela_estimacao,
+    tabela_inferencia_diagnostica,
+    tabela_inferencia_g3,
     tabela_scores,
+    tabela_sensibilidade_caso,
     tabela_variaveis,
 ):
     def _pct(x):
         return f"{100 * x:.0f}\\%"
+
+    def _pct1(x):
+        return f"{100 * x:.1f}\\%"
+
+    def _pp1(x):
+        return f"{100 * x:+.1f} p.p."
 
     def _sem_escape(x):
         return str(x)
@@ -490,6 +976,7 @@ def _(
         return _t.drop(columns=["u", "v"])
 
     _orientacoes = {c: _pct for c in ["frequencia", "u->v", "v->u", "u-v"]}
+    _faixas_g3 = {c: _pct1 for c in ["baixo", "medio", "alto"]}
     _arquivos = [
         relatorio.salvar_tabela(tabela_variaveis, RESULTADOS / "tab-variaveis.tex"),
         relatorio.salvar_tabela(
@@ -503,15 +990,65 @@ def _(
         relatorio.salvar_tabela(tabela_comparacao, RESULTADOS / "tab-comparacao.tex"),
         relatorio.salvar_tabela(tabela_cobertores, RESULTADOS / "tab-cobertores.tex"),
         relatorio.salvar_tabela(
+            tabela_estimacao,
+            RESULTADOS / "tab-estimacao.tex",
+            {"min_prob": lambda x: f"{x:.4f}"},
+        ),
+        relatorio.salvar_tabela(
+            tabela_empirica_walc, RESULTADOS / "tab-empirica-walc.tex", _faixas_g3
+        ),
+        relatorio.salvar_tabela(
+            tabela_inferencia_g3, RESULTADOS / "tab-inferencia-g3.tex", _faixas_g3
+        ),
+        relatorio.salvar_tabela(
+            tabela_inferencia_diagnostica,
+            RESULTADOS / "tab-inferencia-diagnostica.tex",
+            {"probabilidade": _pct1},
+        ),
+        relatorio.salvar_tabela(
+            tabela_sensibilidade_caso[
+                ["variavel", "valor", "prob_isolada", "delta_isolado", "prob_sem", "delta_ablacao"]
+            ],
+            RESULTADOS / "tab-sensibilidade-caso.tex",
+            {
+                "prob_isolada": _pct1,
+                "delta_isolado": _pp1,
+                "prob_sem": _pct1,
+                "delta_ablacao": _pp1,
+            },
+        ),
+        relatorio.salvar_tabela(tabela_caminhos_caso, RESULTADOS / "tab-caminhos-caso.tex"),
+        relatorio.salvar_tabela(
+            tabela_contrafactuais_caso,
+            RESULTADOS / "tab-contrafactuais-caso.tex",
+            {
+                "prob_obs": _pct1,
+                "delta_obs": _pp1,
+                "prob_do": _pct1,
+                "delta_do": _pp1,
+            },
+        ),
+        relatorio.salvar_tabela(
             _estabilidade(estabilidade_hc), RESULTADOS / "tab-estabilidade-hc.tex", _orientacoes
         ),
         relatorio.salvar_tabela(
             _estabilidade(estabilidade_pc), RESULTADOS / "tab-estabilidade-pc.tex", _orientacoes
         ),
         relatorio.salvar_figura(figura_discretizacao, RESULTADOS / "discretizacao.png"),
+        relatorio.salvar_figura(figura_elicitada, RESULTADOS / "rede-elicitada.png"),
         relatorio.salvar_figura(figura_hc, RESULTADOS / "rede-hc.png"),
         relatorio.salvar_figura(figura_pc, RESULTADOS / "rede-pc.png"),
+        relatorio.salvar_figura(
+            figura_comparacao_elicitada_hc, RESULTADOS / "comparacao-elicitada-hc.png"
+        ),
+        relatorio.salvar_figura(
+            figura_comparacao_elicitada_pc, RESULTADOS / "comparacao-elicitada-pc.png"
+        ),
         relatorio.salvar_figura(figura_comparacao_hc_pc, RESULTADOS / "comparacao-hc-pc.png"),
+        relatorio.salvar_figura(figura_inferencia_g3, RESULTADOS / "inferencia-g3.png"),
+        relatorio.salvar_figura(
+            figura_sensibilidade_caso, RESULTADOS / "sensibilidade-caso.png"
+        ),
     ]
     mo.md("\n".join(f"- `{a.relative_to(RESULTADOS.parent.parent)}`" for a in _arquivos))
 

@@ -1,12 +1,6 @@
-% Tamanho sugerido: ~1/4 de coluna
-
 \section{Conclusão}
 \label{sec:conclusao}
 
-% Parágrafo 1 -- retomar o objetivo e responder em poucas frases: o que a
-% rede aprendeu sobre o domínio, quão perto da intuição ficou e o que
-% explica a predição analisada. Sem informação nova.
+Modelamos a base \textit{Student Performance} (português, 649 alunos e 31 variáveis) com redes bayesianas. Hill-Climbing e PC aprenderam grafos bem mais esparsos que a estrutura elicitada, concordando em relações centrais (\texttt{freetime}~$\to$~\texttt{goout}, \texttt{G3}--\texttt{failures}) e revelando conexões fortes como \texttt{Dalc}--\texttt{Walc} e \texttt{G3}--\texttt{higher}. Na rede parametrizada com prior BDeu, \texttt{G3} mostrou-se determinada por variáveis escolares (\texttt{failures}, \texttt{higher}, \texttt{school} e \texttt{schoolsup}) e d-separada de vida social e álcool. Na explicação do aluno \#164, o cobertor de Markov, a ablação, a d-separação e os contrafactuais evidenciaram o peso dominante de \texttt{failures = 1} e o cuidado necessário ao aplicar intervenções \texttt{do} em DAGs aprendidos apenas por score.
 
-% Parágrafo 2 -- limitações (ex.: discretização em tercis, amostra pequena,
-% níveis raros nas escalas ordinais, dados autodeclarados) e extensões
-% possíveis (ex.: disciplina de matemática).
+Como limitações, destacam-se a amostra moderada frente a variáveis de 4--5 níveis, a discretização em três faixas e dados autodeclarados. Trabalhos futuros podem repetir o fluxo na base de matemática e incorporar restrições causais no aprendizado estrutural.

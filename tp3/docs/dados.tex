@@ -1,33 +1,12 @@
-% Enunciado: Seção 2 e Tarefa 1
-% Tamanho sugerido: ~1 coluna
-
 \section{Dados e Pré-processamento}
 \label{sec:dados}
 
 \subsection{Domínio}
 \label{subsec:dominio}
 
-% Parágrafo 1 -- origem: questionários e registros escolares de alunos do
-% ensino secundário de duas escolas portuguesas (Gabriel Pereira e Mousinho
-% da Silveira), coletados em 2005--2006 (\cite{cortez2008}). Disponível no
-% UCI (\cite{uci-student}) e no Kaggle (\cite{kaggle-student}). Um arquivo
-% por disciplina: português (649 alunos) e matemática (395); 382 alunos
-% estão nos dois. Usamos português (mais amostras) -- justificar.
+O conjunto \textit{Student Performance}, disponível no UCI~\cite{uci-student} e no Kaggle como \textit{Student Alcohol Consumption}~\cite{kaggle-student}, reúne registros de alunos do ensino secundário de duas escolas portuguesas (Gabriel Pereira e Mousinho da Silveira). Usamos o arquivo de português (649 alunos) em vez do de matemática (395) por ter mais amostras.
 
-% Parágrafo 2 -- variáveis: 33, em cinco grupos (demográfico, familiar,
-% escolar, social e saúde, notas), Tabela~\ref{tab:variaveis}. Destacar o
-% consumo de álcool em dias úteis (Dalc) e no fim de semana (Walc) e as
-% notas G1, G2 e G3.
-
-% Parágrafo 3 -- por que o domínio é adequado a uma rede bayesiana:
-% categorias naturais, dependências plausíveis (escolaridade dos pais ->
-% profissão; sair com amigos -> álcool -> notas), interesse em raciocínio
-% sob incerteza e em explicar predições.
-
-% Seleção: G1 e G2 removidas (correlação de Spearman 0,88 e 0,94 com G3);
-% com elas, G3 seria explicada só pelas notas parciais e o efeito do perfil
-% do aluno ficaria escondido. Cortez e Silva (2008) avaliam a mesma
-% configuração. Restam 31 variáveis.
+A base original possui 33 variáveis, organizadas em cinco grupos na Tabela~\ref{tab:variaveis}, incluindo consumo de álcool em dias úteis (\texttt{Dalc}), no fim de semana (\texttt{Walc}) e as notas dos três períodos (\texttt{G1}, \texttt{G2} e \texttt{G3}, de 0 a 20). Removemos \texttt{G1} e \texttt{G2} por terem correlação de Spearman muito alta com \texttt{G3} (0,88 e 0,94), o que esconderia o efeito do perfil familiar, escolar e comportamental do aluno. Restam 31 variáveis.
 
 \begin{table*}[t]
 	\centering
@@ -46,18 +25,9 @@
 \subsection{Valores faltantes, discretização e codificação}
 \label{subsec:discretizacao}
 
-% - valores faltantes: nenhum;
-% - discretização em três faixas por quantis (tercis) das três variáveis
-%   numéricas restantes: age, absences, G3 (Tabela~\ref{tab:discretizacao},
-%   Figura~\ref{fig:discretizacao}). Valores inteiros com muitos empates
-%   (38% sem faltas): os cortes ficam entre valores distintos, escolhendo a
-%   divisão com frequências mais próximas de n/3 -- explicar por que cortar
-%   no meio de um valor repetido não faz sentido;
-% - escalas ordinais curtas (1 a 5, 0 a 4) mantêm os níveis originais:
-%   já são categóricas; discutir níveis raros (ex.: Dalc 4 e 5 têm 17
-%   alunos cada) e o efeito nas CPTs;
-% - codificação: binárias e nominais como categorias; ordinais e faixas como
-%   categorias ordenadas.
+Não há valores faltantes na base. As três variáveis numéricas restantes (\texttt{age}, \texttt{absences} e \texttt{G3}) foram discretizadas em três faixas por quantis (\texttt{baixo}, \texttt{medio} e \texttt{alto}), evitando categorias com poucos alunos (Tabela~\ref{tab:discretizacao} e Figura~\ref{fig:discretizacao}). Como os valores são inteiros com empates (38\% sem faltas), os cortes ficam apenas entre valores distintos, escolhendo a divisão com tamanhos mais próximos de $n/3$.
+
+As escalas ordinais curtas mantiveram seus níveis originais; alguns deles são raros (menos de 5\% da amostra, como \texttt{Dalc} 4 e 5, com 17 alunos cada), o que é tratado na estimação de parâmetros. Todas as 31 variáveis foram codificadas como categóricas.
 
 \begin{table}[H]
 	\centering
@@ -83,9 +53,4 @@
 \subsection{Perguntas de interesse}
 \label{subsec:perguntas}
 
-% Pergunta: sair com amigos (goout) e ter tempo livre (freetime) se
-% relacionam com a nota final (G3) diretamente, ou apenas por meio do
-% consumo de álcool (Dalc, Walc)? Consultas: P(G3 | goout) para cada nível;
-% e se P(G3 | goout, Dalc, Walc) ~ P(G3 | Dalc, Walc) (mediação: G3
-% d-separado de goout e freetime dado Dalc e Walc). Respondida na
-% Seção~\ref{sec:inferencia}.
+A pergunta central é: \emph{sair com amigos (\texttt{goout}) e ter tempo livre (\texttt{freetime}) se relacionam com a nota final (\texttt{G3}) diretamente, ou apenas por meio do consumo de álcool (\texttt{Dalc}, \texttt{Walc})?} Em consultas, avaliamos como $P(G3 \mid \texttt{goout})$ varia entre quem sai pouco e quem sai muito, e se essa diferença desaparece ao observar \texttt{Dalc} e \texttt{Walc}.

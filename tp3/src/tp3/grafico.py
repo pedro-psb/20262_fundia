@@ -1,10 +1,11 @@
 """Desenho de redes com posições fixas, para que figuras diferentes sejam comparáveis."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 import matplotlib.pyplot as plt
 import networkx as nx
 import numpy as np
+import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
@@ -145,4 +146,84 @@ def figura_comparacao(
     ]
     fig.legend(handles=legenda, loc="lower center", ncol=len(legenda), frameon=False)
     fig.tight_layout(rect=(0, 0.05, 1, 1))
+    return fig
+
+
+def figura_barras_probabilidades(
+    tabela: pd.DataFrame,
+    coluna_rotulo: str,
+    colunas_estados: Sequence[str],
+    titulo: str,
+    cores: Sequence[str] = ("#c45b52", "#d9a74a", "#4e8a64"),
+) -> Figure:
+    """Barras empilhadas horizontais de distribuições de probabilidade por cenário."""
+    n = len(tabela)
+    fig, ax = plt.subplots(figsize=(9, max(3.2, 0.45 * n + 1.4)))
+    y = np.arange(n)
+    esquerda = np.zeros(n)
+    for estado, cor in zip(colunas_estados, cores, strict=True):
+        valores = tabela[estado].to_numpy(dtype=float)
+        ax.barh(y, valores, left=esquerda, color=cor, height=0.65, label=estado)
+        for i, v in enumerate(valores):
+            if v >= 0.08:
+                ax.text(
+                    esquerda[i] + v / 2,
+                    y[i],
+                    f"{100 * v:.0f}%",
+                    ha="center",
+                    va="center",
+                    color="white",
+                    fontsize=8,
+                    fontweight="bold",
+                )
+        esquerda = esquerda + valores
+    ax.set_yticks(y)
+    ax.set_yticklabels(tabela[coluna_rotulo])
+    ax.invert_yaxis()
+    ax.set_xlim(0, 1)
+    ax.set_xlabel("Probabilidade")
+    ax.set_title(titulo)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.legend(
+        loc="lower center",
+        bbox_to_anchor=(0.5, -0.22),
+        ncol=len(colunas_estados),
+        frameon=False,
+    )
+    fig.tight_layout()
+    return fig
+
+
+def figura_sensibilidade(
+    tabela: pd.DataFrame,
+    titulo: str,
+    coluna_delta: str = "delta_ablacao",
+) -> Figure:
+    """Gráfico divergente do impacto (em pontos percentuais) de cada evidência na predição."""
+    n = len(tabela)
+    fig, ax = plt.subplots(figsize=(8.5, max(3.0, 0.42 * n + 1.2)))
+    rotulos = [f"{r['variavel']} = {r['valor']}" for _, r in tabela.iterrows()]
+    valores = 100.0 * tabela[coluna_delta].to_numpy(dtype=float)
+    cores = ["#c45b52" if v > 0 else "#4e8a64" if v < 0 else "#999999" for v in valores]
+    y = np.arange(n)
+
+    ax.barh(y, valores, color=cores, height=0.62)
+    ax.axvline(0.0, color="#333333", lw=1.0)
+    limite = max(float(np.max(np.abs(valores))) * 1.22, 10.0)
+    ax.set_xlim(-limite, limite)
+    for i, v in enumerate(valores):
+        desloc = limite * 0.02
+        alinhamento = "left" if v >= 0 else "right"
+        x = v + desloc if v >= 0 else v - desloc
+        ax.text(x, y[i], f"{v:+.1f} p.p.", va="center", ha=alinhamento, fontsize=8.5)
+
+    ax.set_yticks(y)
+    ax.set_yticklabels(rotulos)
+    ax.invert_yaxis()
+    ax.set_xlabel("Variação em P(G3 = baixo) pela presença da evidência (p.p.)")
+    ax.set_title(titulo)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    fig.tight_layout()
     return fig
