@@ -1,17 +1,12 @@
-% Enunciado: Tarefa 4
-% Tamanho sugerido: ~1 coluna
-
 \section{Parâmetros e Inferência}
 \label{sec:inferencia}
 
 \subsection{Estimação de parâmetros}
 \label{subsec:estimacao}
 
-% Estrutura adotada: Hill-Climbing (DAG completo, maior BIC).
-% Estimação das CPTs: máxima verossimilhança x estimação bayesiana com
-% prior BDeu (Neq = 10), Tabela~\ref{tab:estimacao}; justificar a escolha
-% do estimador bayesiano (elimina zeros em combinações raras sem distorcer
-% células frequentes). Citar \cite{koller2009}.
+Escolhemos a rede aprendida pelo Hill-Climbing como base para a estimação de parâmetros e inferência por ela já formar um DAG completo (sem arestas ambíguas) e apresentar o maior BIC nos dados. A Tabela~\ref{tab:estimacao} compara dois métodos de estimação das CPTs sobre os 201 parâmetros livres da rede: máxima verossimilhança (MLE) e estimação bayesiana com prior BDeu ($N_{\text{eq}} = 10$).
+
+O MLE estima cada probabilidade diretamente pela contagem relativa na amostra. Em uma base de 649 alunos com níveis raros, combinações pouco frequentes de um nó com seus pais podem não ocorrer nenhuma vez, o que gera 17 probabilidades exatamente iguais a zero em 5 variáveis. Na prática, zeros nas CPTs tratam eventos raros como impossíveis e podem distorcer consultas condicionais. O estimador bayesiano contorna esse problema somando pseudocontagens suaves controladas por $N_{\text{eq}} = 10$: ele elimina todos os zeros (a menor probabilidade passa a ser $0{,}0019$) sem alterar de forma relevante as células com muitas observações. Por isso, adotamos o modelo bayesiano nas consultas a seguir.
 
 \begin{table*}[t]
 	\centering
@@ -29,16 +24,13 @@
 \subsection{Inferência e resposta às perguntas de interesse}
 \label{subsec:consultas}
 
-% Inferência exata por eliminação de variáveis (\cite{koller2009}).
-% 1. Pergunta da Seção~\ref{subsec:perguntas}: d-separação estrutural de G3
-%    em relação a {goout, freetime, Dalc, Walc} tanto no HC quanto no PC;
-%    contrastar com a frequência empírica P_emp(G3 | Walc)
-%    (Tabela~\ref{tab:empirica-walc}).
-% 2. Evidências sobre o cobertor de Markov de G3, bloqueio por d-separação
-%    (Medu = 4 com e sem school = GP) e perfis combinados
-%    (Tabela~\ref{tab:inferencia-g3}, Figura~\ref{fig:inferencia-g3}).
-% 3. Inferência diagnóstica (a partir de G3) e intercausal no colisor
-%    school -> address <- internet (Tabela~\ref{tab:inferencia-diagnostica}).
+As probabilidades posteriores foram obtidas por inferência exata via eliminação de variáveis~\cite{poole2010}, com os cenários principais reunidos na Tabela~\ref{tab:inferencia-g3} e na Figura~\ref{fig:inferencia-g3}.
+
+Para a pergunta formulada na Seção~\ref{subsec:perguntas}, a rede aprendida fornece uma resposta negativa relevante: tanto no Hill-Climbing quanto no PC, \texttt{G3} é estruturalmente d-separada de \{\texttt{goout}, \texttt{freetime}, \texttt{Dalc}, \texttt{Walc}\}, pois essas variáveis ficam em componentes desconexas da nota final. Como consequência, na inferência do modelo, observar \texttt{goout = 5, Dalc = 5, Walc = 5} mantém $P(G3)$ idêntica à distribuição marginal (30,4\% baixo, 39,7\% médio e 29,9\% alto). Isso não significa ausência total de associação na base: pela Tabela~\ref{tab:empirica-walc}, a frequência empírica de nota alta cai de 34,0\% (\texttt{Walc = 1}) para 17,8\% (\texttt{Walc = 5}), enquanto nota baixa sobe de 25,9\% para 44,4\%. O que a rede mostra é que, diante de 5 níveis ordinais e 649 alunos, esse efeito é moderado demais para superar a penalização do BIC frente às variáveis escolares.
+
+Em contraste, as variáveis do cobertor de Markov alteram drasticamente $P(G3)$ (Tabela~\ref{tab:inferencia-g3}). Observar uma reprovação (\texttt{failures = 1}) faz $P(G3 = \text{baixo})$ saltar de 30,4\% para 77,0\% (e nota alta cair para 2,5\%), enquanto não querer cursar ensino superior (\texttt{higher = no}) eleva o risco de nota baixa para 72,5\%. A escola também pesa bastante: 20,2\% de nota baixa na GP contra 49,2\% na MS. Combinando evidências, o perfil protetor (\texttt{GP}, \texttt{higher = yes}, \texttt{failures = 0}) eleva $P(G3 = \text{alto})$ para 41,1\%, ao passo que o perfil de risco (\texttt{MS}, \texttt{higher = no}, \texttt{failures = 1}) concentra 97,0\% da massa em \texttt{G3 = baixo}. A tabela também demonstra o bloqueio de caminho por causa comum (\texttt{Medu}~$\leftarrow$~\texttt{school}~$\to$~\texttt{G3}): observar \texttt{Medu = 4} sozinho reduz $P(G3 = \text{baixo})$ para 27,0\%, mas ao observar também \texttt{school = GP} o caminho é bloqueado e a distribuição fica igual à de \texttt{school = GP} isolado (20,2\%).
+
+Por fim, a Tabela~\ref{tab:inferencia-diagnostica} ilustra dois outros tipos de raciocínio probabilístico. Em consultas diagnósticas a partir de \texttt{G3}, saber que o aluno teve nota alta (\texttt{G3 = alto}) eleva $P(\texttt{failures} = 0)$ de 83,7\% para 97,7\% e $P(\texttt{higher} = \text{yes})$ de 88,8\% para 98,6\%; além disso, subindo contra a seta \texttt{school}~$\to$~\texttt{G3} pelo teorema de Bayes, reduz $P(\texttt{school} = \text{MS})$ de 35,1\% para 25,2\% (enquanto \texttt{G3 = baixo} a eleva para 56,7\%). Já no colisor \texttt{school}~$\to$~\texttt{address}~$\leftarrow$~\texttt{internet}, observar endereço rural (\texttt{address = R}) faz $P(\texttt{school} = \text{MS})$ subir de 35,1\% para 58,6\%; ao adicionar que o aluno não tem internet (\texttt{internet = no}), essa falta de acesso já ajuda a explicar o endereço rural e faz $P(\texttt{school} = \text{MS})$ recuar para 47,6\%, caracterizando o efeito intercausal de \textit{explaining away}.
 
 \begin{table}[H]
 	\centering
@@ -55,7 +47,7 @@
 
 \begin{figure*}[t]
 	\centering
-	\figuraresultado[\textwidth]{inferencia-g3.png}{Distribuição posterior de G3 sob diferentes evidências.}
+	\figuraresultado[0.72\textwidth]{inferencia-g3.png}{Distribuição posterior de G3 sob diferentes evidências.}
 	\caption{Distribuição posterior $P(G3 \mid E)$ obtida por eliminação de variáveis na rede Hill-Climbing (BDeu).}
 	\label{fig:inferencia-g3}
 \end{figure*}
